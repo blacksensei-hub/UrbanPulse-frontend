@@ -1,0 +1,71 @@
+// How an order's stored values read in the admin.
+import { formatCurrency } from './format.js';
+
+const PAYMENT_LABELS = {
+  cod: 'Cash on delivery',
+  paystack: 'Paystack',
+  manual_cash: 'Cash',
+  manual_momo: 'Mobile money',
+};
+
+export const paymentLabel = (method) => PAYMENT_LABELS[method] ?? method ?? '—';
+
+// The delivery address fields an admin fills in, named as checkout stores them.
+export const ADDRESS_FIELDS = [
+  ['name', 'Name'],
+  ['line1', 'Address'],
+  ['line2', 'Apartment, suite, etc. (optional)'],
+  ['city', 'City'],
+  ['state', 'Region'],
+  ['zip', 'GhanaPost GPS (optional)'],
+  ['phone', 'Phone'],
+];
+
+// An order's address under checkout's names. Orders an admin edited before
+// these pages used them can also hold a street and region under the old names,
+// typed in later than the ones from checkout, so those win.
+export function readAddress(stored) {
+  let address = stored;
+  if (typeof stored === 'string') {
+    try { address = JSON.parse(stored); } catch { address = null; }
+  }
+  const { address_line1: line1, region: state, ...rest } = address ?? {};
+  return { ...rest, ...(line1 ? { line1 } : {}), ...(state ? { state } : {}) };
+}
+
+const EDIT_LABELS = {
+  status: 'Status',
+  shipping_address: 'Address',
+  admin_notes: 'Internal note',
+  items: 'Item',
+  total: 'Total',
+  refund: 'Refund',
+  manual_refund: 'Manual refund',
+  refund_failed: 'Failed refund',
+};
+
+// Older rows know an item only by its id.
+const itemName = ({ item, added, removed, id }) =>
+  item ?? (added ? `Variant ${added}` : `Item ${removed ?? id}`);
+
+function editValue(field, value) {
+  if (value == null || value === '') return '—';
+  if (field === 'total') return formatCurrency(value);
+  if (field === 'shipping_address') {
+    const address = readAddress(value);
+    return ADDRESS_FIELDS.map(([key]) => address[key]).filter(Boolean).join(', ') || '—';
+  }
+  if (typeof value !== 'object') return String(value);
+  if (value.qty != null) return `${itemName(value)} × ${value.qty}`;
+  return value.amount == null ? '—' : formatCurrency(value.amount);
+}
+
+// One row of an order's edit history, in words.
+export function describeEdit({ field, before_value: before, after_value: after }) {
+  const label = EDIT_LABELS[field] ?? field;
+  // Notes are only ever added to, so show the new one, not all of them twice.
+  if (field === 'admin_notes') {
+    return { label, before: '—', after: String(after ?? '').slice(String(before ?? '').length).trim() || '—' };
+  }
+  return { label, before: editValue(field, before), after: editValue(field, after) };
+}

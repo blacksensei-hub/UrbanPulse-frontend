@@ -1,0 +1,67 @@
+// test/order-text.test.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { describeEdit, paymentLabel, readAddress } from '../src/utils/orderText.js';
+
+test('every way to pay has a name', () => {
+  assert.equal(paymentLabel('cod'), 'Cash on delivery');
+  assert.equal(paymentLabel('paystack'), 'Paystack');
+  assert.equal(paymentLabel('manual_cash'), 'Cash');
+  assert.equal(paymentLabel('manual_momo'), 'Mobile money');
+  assert.equal(paymentLabel('something_new'), 'something_new');
+  assert.equal(paymentLabel(null), '—');
+});
+
+test('an address from checkout is left as it is', () => {
+  const address = { name: 'Ama', line1: '1 Oxford St', line2: 'Flat 2', city: 'Accra', state: 'Greater Accra', phone: '0240000000' };
+  assert.deepEqual(readAddress(address), address);
+  assert.deepEqual(readAddress(JSON.stringify(address)), address);
+});
+
+test("an admin's older correction wins over what checkout stored", () => {
+  assert.deepEqual(
+    readAddress({ line1: '1 Oxford St', city: 'Accra', address_line1: '2 Ring Rd', region: 'Ashanti' }),
+    { line1: '2 Ring Rd', city: 'Accra', state: 'Ashanti' },
+  );
+  assert.deepEqual(readAddress({ line1: '1 Oxford St', address_line1: '', region: '' }), { line1: '1 Oxford St' });
+});
+
+test('no address reads as an empty one', () => {
+  for (const nothing of [null, undefined, '', 'not json', 'null']) assert.deepEqual(readAddress(nothing), {});
+});
+
+const edit = (field, before_value, after_value) => describeEdit({ field, before_value, after_value });
+
+test('the edit history says what changed', () => {
+  assert.deepEqual(edit('status', 'pending', 'shipped'), { label: 'Status', before: 'pending', after: 'shipped' });
+  assert.deepEqual(edit('total', 120, 90.5), { label: 'Total', before: 'GH₵ 120.00', after: 'GH₵ 90.50' });
+  assert.deepEqual(
+    edit('shipping_address', { line1: '1 Oxford St', city: 'Accra' }, { line1: '2 Ring Rd', city: 'Kumasi' }),
+    { label: 'Address', before: '1 Oxford St, Accra', after: '2 Ring Rd, Kumasi' },
+  );
+});
+
+test('item lines are named, and older ones fall back to their id', () => {
+  assert.deepEqual(
+    edit('items', { item: 'Linen Shirt', variant_id: 4, qty: 1 }, { item: 'Linen Shirt', variant_id: 4, qty: 3 }),
+    { label: 'Item', before: 'Linen Shirt × 1', after: 'Linen Shirt × 3' },
+  );
+  assert.deepEqual(edit('items', null, { item: 'Cap', variant_id: 2, qty: 1 }), { label: 'Item', before: '—', after: 'Cap × 1' });
+  assert.deepEqual(edit('items', null, { added: 7, qty: 2 }), { label: 'Item', before: '—', after: 'Variant 7 × 2' });
+  assert.deepEqual(edit('items', { removed: 5, qty: 2 }, null), { label: 'Item', before: 'Item 5 × 2', after: '—' });
+  assert.deepEqual(edit('items', { id: 5, qty: 1 }, { id: 5, qty: 2 }), { label: 'Item', before: 'Item 5 × 1', after: 'Item 5 × 2' });
+});
+
+test('refunds show their amount', () => {
+  assert.deepEqual(edit('manual_refund', { amount: 0 }, { amount: 20, method: 'store_credit' }),
+    { label: 'Manual refund', before: 'GH₵ 0.00', after: 'GH₵ 20.00' });
+  assert.deepEqual(edit('refund_failed', {}, { amount: 45, reference: 'r', error: 'e' }),
+    { label: 'Failed refund', before: '—', after: 'GH₵ 45.00' });
+});
+
+test('an internal note shows only the part that was added', () => {
+  const first = '\n[2026-12-24T09:00:00.000Z] Esi: call first';
+  assert.equal(edit('admin_notes', null, first).after, '[2026-12-24T09:00:00.000Z] Esi: call first');
+  assert.equal(edit('admin_notes', first, `${first}\n[2026-12-24T10:00:00.000Z] Esi: gate 2`).after, '[2026-12-24T10:00:00.000Z] Esi: gate 2');
+});
