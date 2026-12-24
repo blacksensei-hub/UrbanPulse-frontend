@@ -17,6 +17,7 @@ import { useLongPress } from '../../hooks/useLongPress.js';
 import { useTableSelection } from '../../hooks/useTableSelection.js';
 import BulkSelectionBar from '../../components/admin/BulkSelectionBar.jsx';
 import { getServerMessage } from '../../utils/errors.js';
+import { showBulkResult } from '../../utils/bulkResult.js';
 
 const STATUSES = ['all', 'requested', 'approved', 'rejected', 'received', 'refunded'];
 
@@ -266,8 +267,7 @@ function ReturnDetail({ returnId, onBack }) {
         <div className="space-y-4">
           <p className="text-sm text-muted">
             Resolution: <strong>{RESOLUTION_LABELS[ret.resolution] ?? ret.resolution ?? '—'}</strong>
-            {ret.resolution === 'refund' && ret.payment_method !== 'cod' && ' via Paystack'}
-            {ret.resolution === 'refund' && ret.payment_method === 'cod' && ' · cash handled manually'}
+            {ret.resolution === 'refund' && (ret.payment_method === 'paystack' ? ' via Paystack' : ' · paid back by hand')}
           </p>
           <div>
             <label className="text-sm font-medium">Amount (GH₵)</label>
@@ -396,17 +396,21 @@ export default function AdminReturns() {
 
   const { selectedArray, count, toggle, toggleAll, clear, isSelected, isAllSelected } = useTableSelection();
   const [confirmAction, setConfirmAction] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   async function handleBulkReturns(action) {
+    const LABELS = { approve: 'Approve', reject: 'Reject' };
+    setBulkBusy(true);
     try {
-      const { succeeded, failed } = await adminService.bulkReturns({ ids: selectedArray, action });
-      const LABELS = { approve: 'Approve', reject: 'Reject' };
-      toast.success(`${LABELS[action]}: ${succeeded.length} succeeded${failed.length ? `, ${failed.length} failed` : ''}`);
-      if (failed.length) toast.error(failed.slice(0, 3).map(f => f.reason).join(' · '), { duration: 5000 });
+      const result = await adminService.bulkReturns({ ids: selectedArray, action });
+      showBulkResult(LABELS[action], result, (id) => returns.find(r => r.id === id)?.rma_number);
       clear();
-      loadList();
     } catch (err) {
-      toast.error(err.response?.data?.error ?? 'Bulk action failed');
+      // Returns are saved one by one, so some may have gone through.
+      toast.error(getServerMessage(err, "That didn't finish. The list shows which returns changed."));
+    } finally {
+      setBulkBusy(false);
+      loadList();
     }
   }
 
@@ -512,7 +516,7 @@ export default function AdminReturns() {
           ))}
         </div>
 
-        <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} />
+        <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} busy={bulkBusy} />
 
         {/* Desktop table */}
         <div className="hidden md:block card overflow-hidden">

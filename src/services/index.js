@@ -149,6 +149,10 @@ export const settingsService = {
   runJob:  (jobId)  => api.post(`/admin/jobs/${jobId}/run`).then(r => r.data),
 };
 
+// These answer once the customer's email and text have gone, which can take
+// longer than the usual 15 seconds. The change itself is saved first.
+const WAITS_FOR_MESSAGES = { timeout: 120_000 };
+
 export const adminService = {
   stats:        () => api.get('/admin/dashboard/stats').then(r => r.data),
   recentOrders: () => api.get('/admin/dashboard/recent-orders').then(r => r.data),
@@ -167,8 +171,8 @@ export const adminService = {
                                   headers: { 'Content-Type': 'multipart/form-data' },
                                 }).then(r => r.data),
   refundOrder:         (id) => api.post(`/admin/orders/${id}/refund`).then(r => r.data),
-  confirmCOD:          (id) => api.post(`/admin/orders/${id}/confirm-cod`).then(r => r.data),
-  markCashCollected:   (id) => api.post(`/admin/orders/${id}/mark-paid`).then(r => r.data),
+  confirmCOD:          (id) => api.post(`/admin/orders/${id}/confirm-cod`, undefined, WAITS_FOR_MESSAGES).then(r => r.data),
+  markCashCollected:   (id) => api.post(`/admin/orders/${id}/mark-paid`, undefined, WAITS_FOR_MESSAGES).then(r => r.data),
   cancelCOD:           (id) => api.post(`/admin/orders/${id}/cancel-cod`).then(r => r.data),
   retryRefund:         (id) => api.post(`/admin/orders/${id}/retry-refund`).then(r => r.data),
   markRefundDone:      (id) => api.post(`/admin/orders/${id}/refund-done`).then(r => r.data),
@@ -178,7 +182,7 @@ export const adminService = {
     status,
     ...(note ? { note } : {}),
     ...(tracking_number ? { tracking_number } : {}),
-  }).then(r => r.data),
+  }, WAITS_FOR_MESSAGES).then(r => r.data),
 
   users: () => api.get('/admin/users').then(r => r.data),
   updateUserRole: (id, role) => api.put(`/admin/users/${id}/role`, { role }).then(r => r.data),
@@ -214,7 +218,7 @@ export const adminService = {
   returns:       (params) => api.get('/admin/returns', { params }).then(r => r.data),
   getReturn:     (id)     => api.get(`/admin/returns/${id}`).then(r => r.data),
   approveReturn: (id)     => api.post(`/admin/returns/${id}/approve`).then(r => r.data),
-  rejectReturn:  (id, body) => api.post(`/admin/returns/${id}/reject`, body).then(r => r.data),
+  rejectReturn:  (id, body) => api.post(`/admin/returns/${id}/reject`, body, WAITS_FOR_MESSAGES).then(r => r.data),
   receiveReturn: (id)     => api.post(`/admin/returns/${id}/receive`).then(r => r.data),
   refundReturn:  (id, body) => api.post(`/admin/returns/${id}/refund`, body).then(r => r.data),
 
@@ -225,17 +229,17 @@ export const adminService = {
   viewAs:   (id)     => api.post(`/admin/view-as/${id}`).then(r => r.data),
   activity: (params) => api.get('/admin/activity', { params }).then(r => r.data),
 
-  bulkOrders:   (body) => api.post('/admin/orders/bulk', body).then(r => r.data),
-  bulkReturns:  (body) => api.post('/admin/returns/bulk', body).then(r => r.data),
+  bulkOrders:   (body) => api.post('/admin/orders/bulk', body, WAITS_FOR_MESSAGES).then(r => r.data),
+  bulkReturns:  (body) => api.post('/admin/returns/bulk', body, WAITS_FOR_MESSAGES).then(r => r.data),
   bulkProducts: (body) => api.post('/admin/products/bulk', body).then(r => r.data),
   bulkUsers:    (body) => api.post('/admin/users/bulk', body).then(r => r.data),
   bulkRestock:  (body) => api.post('/admin/variants/bulk-restock', body).then(r => r.data),
   bulkCoupons:  (body) => api.post('/admin/coupons/bulk', body).then(r => r.data),
 
   getOrder:                (id)   => api.get(`/admin/orders/${id}`).then(r => r.data),
-  editOrder:               (id,b) => api.put(`/admin/orders/${id}/edit`, b).then(r => r.data),
-  forceOrderStatus:        (id,b) => api.post(`/admin/orders/${id}/force-status`, b).then(r => r.data),
-  createManualOrder:       (b)    => api.post('/admin/orders/manual', b).then(r => r.data),
+  editOrder:               (id,b) => api.put(`/admin/orders/${id}/edit`, b, WAITS_FOR_MESSAGES).then(r => r.data),
+  forceOrderStatus:        (id,b) => api.post(`/admin/orders/${id}/force-status`, b, WAITS_FOR_MESSAGES).then(r => r.data),
+  createManualOrder:       (b)    => api.post('/admin/orders/manual', b, WAITS_FOR_MESSAGES).then(r => r.data),
   manualRefund:            (id,b) => api.post(`/admin/orders/${id}/manual-refund`, b).then(r => r.data),
   adjustVariantStock:      (id,b) => api.post(`/admin/variants/${id}/adjust`, b).then(r => r.data),
   getVariantAdjustHistory: (id)   => api.get(`/admin/variants/${id}/adjustment-history`).then(r => r.data),

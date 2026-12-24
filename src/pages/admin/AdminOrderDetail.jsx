@@ -14,8 +14,12 @@ import CustomerLink from '../../components/admin/CustomerLink.jsx';
 import MessageComposer from '../../components/admin/MessageComposer.jsx';
 import { adminService } from '../../services/index.js';
 import { cn, formatCurrency, formatDate, formatRelativeDate } from '../../utils/format.js';
+import { getServerMessage } from '../../utils/errors.js';
+import { ADDRESS_FIELDS, describeEdit, paymentLabel, readAddress } from '../../utils/orderText.js';
 
 const ALL_STATUSES = ['pending', 'awaiting_confirmation', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+// Moves the backend tells the customer about (its utils/orderStatus.js).
+const TELLS_CUSTOMER = ['paid', 'processing', 'shipped', 'delivered'];
 
 const STATUS_STYLES = {
   pending:               'bg-warning/15 text-warning',
@@ -27,12 +31,6 @@ const STATUS_STYLES = {
   cancelled:             'bg-error/15 text-error',
   refunded:              'bg-muted/15 text-muted',
 };
-
-function parseAddr(a) {
-  if (!a) return {};
-  if (typeof a === 'string') { try { return JSON.parse(a); } catch { return {}; } }
-  return a;
-}
 
 function isUnusualTransition(from, to) {
   return ALL_STATUSES.indexOf(to) < ALL_STATUSES.indexOf(from);
@@ -116,7 +114,7 @@ export default function AdminOrderDetail() {
   function enterEditMode() {
     if (!order) return;
     setEditStatus(order.status);
-    setEditShipping(parseAddr(order.shipping_address));
+    setEditShipping(readAddress(order.shipping_address));
     setEditNotes('');
     setEditTotalOverride('');
     setEditItems([]);
@@ -167,7 +165,7 @@ export default function AdminOrderDetail() {
     const diff = [];
     if (!order) return diff;
     if (editStatus !== order.status) diff.push(`Status: ${order.status} → ${editStatus}`);
-    const orig = parseAddr(order.shipping_address);
+    const orig = readAddress(order.shipping_address);
     if (JSON.stringify(editShipping) !== JSON.stringify(orig)) diff.push('Shipping address updated');
     if (editNotes.trim()) diff.push('Admin note appended');
     if (editTotalOverride !== '') diff.push(`Total override: ${formatCurrency(editTotalOverride)}`);
@@ -193,7 +191,7 @@ export default function AdminOrderDetail() {
     try {
       const body = { reason: editReason };
       if (editStatus !== order.status) body.status = editStatus;
-      const orig = parseAddr(order.shipping_address);
+      const orig = readAddress(order.shipping_address);
       if (JSON.stringify(editShipping) !== JSON.stringify(orig)) body.shipping_address = editShipping;
       if (editNotes.trim()) body.admin_notes = editNotes.trim();
       if (editTotalOverride !== '') body.total_override = Number(editTotalOverride);
@@ -208,7 +206,7 @@ export default function AdminOrderDetail() {
       setShowDiffModal(false);
       loadOrder();
     } catch (err) {
-      toast.error(err?.response?.data?.error ?? 'Save failed');
+      toast.error(getServerMessage(err, 'Could not save. Reload the page before trying again.'), { duration: 8000 });
     } finally {
       setSaving(false);
     }
@@ -218,13 +216,13 @@ export default function AdminOrderDetail() {
     setForcing(true);
     try {
       await adminService.forceOrderStatus(id, { status: forceStatus, reason: forceReason });
-      toast.success(`Status forced to ${forceStatus}`);
+      toast.success(`Status changed to ${forceStatus}`);
       setShowForceModal(false);
       setForceStatus('');
       setForceReason('');
       loadOrder();
     } catch (err) {
-      toast.error(err?.response?.data?.error ?? 'Force failed');
+      toast.error(getServerMessage(err, 'Could not change the status. Reload the page before trying again.'), { duration: 8000 });
     } finally {
       setForcing(false);
     }
@@ -293,7 +291,7 @@ export default function AdminOrderDetail() {
     );
   }
 
-  const shipping = parseAddr(order.shipping_address);
+  const shipping = readAddress(order.shipping_address);
 
   return (
     <div className="space-y-6 pb-24">
@@ -340,7 +338,7 @@ export default function AdminOrderDetail() {
           </div>
           <div>
             <div className="text-xs text-muted uppercase tracking-wider">Payment</div>
-            <div className="mt-0.5 capitalize">{order.payment_method?.replace('_', ' ')} · {order.payment_status}</div>
+            <div className="mt-0.5">{paymentLabel(order.payment_method)} · {order.payment_status}</div>
           </div>
         </div>
         {order.admin_notes && (
@@ -469,8 +467,8 @@ export default function AdminOrderDetail() {
           <div>
             <label className="text-xs text-muted uppercase tracking-wider block mb-1.5">Shipping address</label>
             <div className="grid gap-2 sm:grid-cols-2">
-              {['name', 'address_line1', 'city', 'region', 'phone'].map(f => (
-                <input key={f} value={editShipping[f] ?? ''} onChange={e => setEditShipping(prev => ({ ...prev, [f]: e.target.value }))} placeholder={f.replace('_', ' ')} className="input" />
+              {ADDRESS_FIELDS.map(([f, label]) => (
+                <input key={f} value={editShipping[f] ?? ''} onChange={e => setEditShipping(prev => ({ ...prev, [f]: e.target.value }))} placeholder={label} aria-label={label} className="input" />
               ))}
             </div>
           </div>
@@ -505,8 +503,10 @@ export default function AdminOrderDetail() {
           <h2 className="font-display font-semibold mb-3">Shipping address</h2>
           <div className="text-sm space-y-0.5 text-muted">
             {shipping.name && <div className="font-medium text-text">{shipping.name}</div>}
-            {shipping.address_line1 && <div>{shipping.address_line1}</div>}
-            {(shipping.city || shipping.region) && <div>{[shipping.city, shipping.region].filter(Boolean).join(', ')}</div>}
+            {shipping.line1 && <div>{shipping.line1}</div>}
+            {shipping.line2 && <div>{shipping.line2}</div>}
+            {(shipping.city || shipping.state) && <div>{[shipping.city, shipping.state].filter(Boolean).join(', ')}</div>}
+            {shipping.zip && <div>GhanaPost GPS: {shipping.zip}</div>}
             {shipping.phone && <div>{shipping.phone}</div>}
             {!Object.keys(shipping).length && <div className="italic">No address on file</div>}
           </div>
@@ -540,7 +540,10 @@ export default function AdminOrderDetail() {
           <AlertTriangle className="h-4 w-4 text-error" />
           <h2 className="font-display font-semibold text-error">Force status</h2>
         </div>
-        <p className="text-sm text-muted mb-3">Bypass the normal state machine. Every force is logged.</p>
+        <p className="text-sm text-muted mb-3">
+          Moves the order to any status, forwards or back. It can&apos;t reopen a cancelled or refunded order, or cancel
+          a paid one: refund that instead. Your reason is kept in the edit history, which customers don&apos;t see.
+        </p>
         <div className="flex flex-wrap gap-3 items-end">
           <div>
             <label className="text-xs text-muted uppercase tracking-wider block mb-1">Set to</label>
@@ -602,16 +605,19 @@ export default function AdminOrderDetail() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {order.edits.map(e => (
-                        <tr key={e.id} className="hover:bg-highlight">
-                          <td className="px-4 py-2 font-medium">{e.field_name}</td>
-                          <td className="px-4 py-2 text-muted max-w-[120px] truncate">{JSON.stringify(e.before_value)}</td>
-                          <td className="px-4 py-2 max-w-[120px] truncate">{JSON.stringify(e.after_value)}</td>
-                          <td className="px-4 py-2 text-muted max-w-[120px] truncate">{e.reason}</td>
-                          <td className="px-4 py-2 text-muted whitespace-nowrap">{e.admin_name ?? 'Admin'}</td>
-                          <td className="px-4 py-2 text-muted whitespace-nowrap">{formatDate(e.created_at)}</td>
-                        </tr>
-                      ))}
+                      {order.edits.map(e => {
+                        const { label, before, after } = describeEdit(e);
+                        return (
+                          <tr key={e.id} className="align-top hover:bg-highlight">
+                            <td className="px-4 py-2 font-medium whitespace-nowrap">{label}</td>
+                            <td className="px-4 py-2 text-muted min-w-[120px] max-w-[220px] break-words">{before}</td>
+                            <td className="px-4 py-2 min-w-[120px] max-w-[220px] break-words">{after}</td>
+                            <td className="px-4 py-2 text-muted min-w-[120px] max-w-[260px] break-words">{e.reason}</td>
+                            <td className="px-4 py-2 text-muted whitespace-nowrap">{e.admin_name ?? 'Admin'}</td>
+                            <td className="px-4 py-2 text-muted whitespace-nowrap">{formatDate(e.created_at)}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -641,7 +647,7 @@ export default function AdminOrderDetail() {
       <Modal open={showForceModal} onClose={() => !forcing && setShowForceModal(false)} title="Force status change">
         <div className="space-y-4">
           <p className="text-sm text-muted">
-            Force <strong>{order.order_number}</strong> from <strong>{order.status}</strong> to <strong>{forceStatus}</strong>. This bypasses the state machine and will be logged.
+            Change <strong>{order.order_number}</strong> from <strong>{order.status}</strong> to <strong>{forceStatus}</strong>? The customer {TELLS_CUSTOMER.includes(forceStatus) ? 'will' : <>won&apos;t</>} be told.
           </p>
           <p className="text-sm"><span className="text-muted">Reason:</span> {forceReason}</p>
           <div className="flex justify-end gap-3">

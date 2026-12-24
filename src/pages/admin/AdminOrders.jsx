@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { adminService, orderService } from '../../services/index.js';
-import { Ban, ChevronLeft, ChevronRight, Download, Loader2, PackageCheck, Plus, Search, ShoppingBag, Truck, X } from 'lucide-react';
+import { Ban, ChevronLeft, ChevronRight, Copy, Download, Loader2, PackageCheck, Plus, Search, ShoppingBag, Truck, X } from 'lucide-react';
 import { formatCurrency, formatDate, formatRelativeDate } from '../../utils/format.js';
 import { cn } from '../../utils/format.js';
 import { Button, Input } from '../../components/ui/index.jsx';
@@ -15,6 +15,8 @@ import { useTableSelection } from '../../hooks/useTableSelection.js';
 import BulkSelectionBar from '../../components/admin/BulkSelectionBar.jsx';
 import { exportCsv } from '../../utils/exportCsv.js';
 import { getServerMessage } from '../../utils/errors.js';
+import { showBulkResult } from '../../utils/bulkResult.js';
+import { ADDRESS_FIELDS, paymentLabel } from '../../utils/orderText.js';
 
 const STATUSES = ['all', 'pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
 
@@ -29,6 +31,7 @@ const ORDER_STATUS_STYLES = {
   refunded:              'bg-muted/15 text-muted',
 };
 const STATUS_NEXT = ['pending', 'awaiting_confirmation', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+const EMPTY_ADDRESS = Object.fromEntries(ADDRESS_FIELDS.map(([key]) => [key, '']));
 
 export default function AdminOrders() {
   const navigate = useNavigate();
@@ -47,6 +50,7 @@ export default function AdminOrders() {
   const [codConfirming, setCodConfirming] = useState(false);
   const [codCancelling, setCodCancelling] = useState(false);
   const [cashCollecting, setCashCollecting] = useState(false);
+  const [updating, setUpdating] = useState(null); // { id, status } while a row's new status is being saved
 
   // Manual order modal
   const [manualOpen, setManualOpen] = useState(false);
@@ -57,9 +61,10 @@ export default function AdminOrders() {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [manualItems, setManualItems] = useState([]);
-  const [manualAddress, setManualAddress] = useState({ name: '', address_line1: '', city: '', region: '', phone: '' });
+  const [manualAddress, setManualAddress] = useState(EMPTY_ADDRESS);
   const [manualPayment, setManualPayment] = useState('cod');
   const [manualNotes, setManualNotes] = useState('');
+  const [manualLink, setManualLink] = useState(null); // { order, url, emailed } once a Paystack order is made
   const [productSearchQ, setProductSearchQ] = useState('');
   const [productSearchResults, setProductSearchResults] = useState([]);
   const [productSearchLoading, setProductSearchLoading] = useState(false);
@@ -74,9 +79,10 @@ export default function AdminOrders() {
     setCustomerName('');
     setCustomerPhone('');
     setManualItems([]);
-    setManualAddress({ name: '', address_line1: '', city: '', region: '', phone: '' });
+    setManualAddress(EMPTY_ADDRESS);
     setManualPayment('cod');
     setManualNotes('');
+    setManualLink(null);
     setProductSearchQ('');
     setProductSearchResults([]);
     setExpandedProductId(null);
@@ -130,20 +136,33 @@ export default function AdminOrders() {
         payment_method: manualPayment,
         notes: manualNotes.trim() || undefined,
       };
-      const { order } = await adminService.createManualOrder(body);
+      const { order, payment_url: url, emailed } = await adminService.createManualOrder(body);
+      if (url) {
+        setManualLink({ order, url, emailed });
+        load();
+        return;
+      }
       toast.success(`Order ${order.order_number} created`);
       setManualOpen(false);
       resetManualOrder();
       navigate(`/admin/orders/${order.id}`);
     } catch (err) {
-      toast.error(err?.response?.data?.error ?? 'Could not create order');
+      toast.error(getServerMessage(err, 'Could not create the order. Check the list before trying again.'), { duration: 8000 });
     } finally {
       setManualCreating(false);
     }
   }
 
+  async function copyManualLink() {
+    try {
+      await navigator.clipboard.writeText(manualLink.url);
+      toast.success('Link copied');
+    } catch { toast.error('Could not copy. Select the link and copy it yourself.'); }
+  }
+
   const { selectedArray, count, toggle, toggleAll, clear, isSelected, isAllSelected } = useTableSelection();
   const [confirmAction, setConfirmAction] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -183,13 +202,14 @@ export default function AdminOrders() {
   }, []);
 
   async function update(id, next) {
+    setUpdating({ id, status: next });
     try {
       await adminService.updateOrderStatus(id, next);
       toast.success(`Marked as ${next}`);
       load();
     } catch (err) {
       toast.error(getServerMessage(err, 'Could not update'));
-    }
+    } finally { setUpdating(null); }
   }
 
   async function confirmRefund() {
@@ -254,15 +274,18 @@ export default function AdminOrders() {
   }
 
   async function handleBulkOrders(action) {
+    const LABELS = { mark_shipped: 'Mark shipped', mark_delivered: 'Mark delivered', cancel: 'Cancel' };
+    setBulkBusy(true);
     try {
-      const { succeeded, failed } = await adminService.bulkOrders({ ids: selectedArray, action });
-      const LABELS = { mark_shipped: 'Mark shipped', mark_delivered: 'Mark delivered', cancel: 'Cancel' };
-      toast.success(`${LABELS[action]}: ${succeeded.length} succeeded${failed.length ? `, ${failed.length} failed` : ''}`);
-      if (failed.length) toast.error(failed.slice(0, 3).map(f => f.reason).join(' · '), { duration: 5000 });
+      const result = await adminService.bulkOrders({ ids: selectedArray, action });
+      showBulkResult(LABELS[action], result, (id) => orders.find(o => o.id === id)?.order_number);
       clear();
-      load();
     } catch (err) {
-      toast.error(err.response?.data?.error ?? 'Bulk action failed');
+      // Orders are saved one by one, so some may have gone through.
+      toast.error(getServerMessage(err, "That didn't finish. The list shows which orders changed."));
+    } finally {
+      setBulkBusy(false);
+      load();
     }
   }
 
@@ -470,10 +493,15 @@ export default function AdminOrders() {
                 <span>·</span>
                 <span>{formatRelativeDate(o.created_at)}</span>
                 <span>·</span>
-                <span className={o.payment_method === 'cod' ? 'font-semibold text-text' : ''}>{o.payment_method === 'cod' ? 'COD' : 'Paystack'}</span>
+                <span className={o.payment_method === 'cod' ? 'font-semibold text-text' : ''}>{o.payment_method === 'cod' ? 'COD' : paymentLabel(o.payment_method)}</span>
               </div>
               {/* Status update */}
-              <select value={o.status} onChange={(e) => update(o.id, e.target.value)} className="select text-xs py-1.5 w-full">
+              <select
+                value={updating?.id === o.id ? updating.status : o.status}
+                disabled={updating?.id === o.id}
+                onChange={(e) => update(o.id, e.target.value)}
+                className="select text-xs py-1.5 w-full disabled:opacity-50"
+              >
                 {STATUS_NEXT.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
               {/* Primary COD/action buttons · always visible on mobile */}
@@ -486,7 +514,7 @@ export default function AdminOrders() {
               {o.payment_method === 'cod' && o.status === 'processing' && o.payment_status !== 'paid' && (
                 <Button size="sm" className="w-full" onClick={() => setCashTarget(o)}>Mark cash collected</Button>
               )}
-              {o.payment_status === 'paid' && o.payment_method !== 'cod' && (
+              {o.payment_status === 'paid' && o.payment_method === 'paystack' && (
                 <Button size="sm" variant="outline" className="w-full" onClick={() => setRefundTarget(o)}>Refund</Button>
               )}
             </div>
@@ -494,7 +522,7 @@ export default function AdminOrders() {
         )}
       </div>
 
-      <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} />
+      <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} busy={bulkBusy} />
 
       {/* Desktop table */}
       <div className="hidden md:block card overflow-hidden">
@@ -585,13 +613,14 @@ export default function AdminOrders() {
                     <td className="px-5 py-3">
                       {o.payment_method === 'cod'
                         ? <span className="rounded-pill bg-border px-2 py-0.5 text-eyebrow text-text">COD</span>
-                        : <span className="text-xs text-muted">Paystack</span>}
+                        : <span className="text-xs text-muted">{paymentLabel(o.payment_method)}</span>}
                     </td>
                     <td className="px-5 py-3 text-right">
                       <select
-                        value={o.status}
+                        value={updating?.id === o.id ? updating.status : o.status}
+                        disabled={updating?.id === o.id}
                         onChange={(e) => update(o.id, e.target.value)}
-                        className="select py-1 text-xs"
+                        className="select py-1 text-xs disabled:opacity-50"
                       >
                         {STATUS_NEXT.map((s) => (
                           <option key={s} value={s}>{s}</option>
@@ -618,7 +647,7 @@ export default function AdminOrders() {
                             Mark cash collected
                           </button>
                         )}
-                        {o.payment_status === 'paid' && o.payment_method !== 'cod' && (
+                        {o.payment_status === 'paid' && o.payment_method === 'paystack' && (
                           <button onClick={() => setRefundTarget(o)}
                             className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-error hover:bg-error/10 transition-colors min-h-[30px]">
                             Refund
@@ -651,7 +680,25 @@ export default function AdminOrders() {
       )}
 
       {/* Manual order modal */}
-      <Modal open={manualOpen} onClose={() => !manualCreating && (setManualOpen(false), resetManualOrder())} title={`New order · Step ${manualStep} of 5`} maxWidth="max-w-lg">
+      <Modal open={manualOpen} onClose={() => !manualCreating && setManualOpen(false)} title={manualLink ? 'Order created' : `New order · Step ${manualStep} of 5`} maxWidth="max-w-lg">
+        {manualLink ? (
+        <div className="space-y-4">
+          <p className="text-sm">
+            <strong>{manualLink.order.order_number}</strong> is waiting to be paid.{' '}
+            {manualLink.emailed
+              ? <>We&apos;ve emailed the link below to <strong>{manualLink.order.email}</strong>.</>
+              : <>We couldn&apos;t email <strong>{manualLink.order.email}</strong>, so please send them this link yourself.</>}
+          </p>
+          <div className="flex items-center gap-2">
+            <input readOnly value={manualLink.url} onFocus={e => e.target.select()} aria-label="Payment link" className="input min-w-0 flex-1" />
+            <Button variant="outline" onClick={copyManualLink}><Copy className="h-4 w-4 mr-1" /> Copy</Button>
+          </div>
+          <p className="text-xs text-muted">If it isn&apos;t paid within 2 hours, the order is cancelled and its items go back on sale.</p>
+          <div className="flex justify-end pt-2">
+            <Button onClick={() => navigate(`/admin/orders/${manualLink.order.id}`)}>View order</Button>
+          </div>
+        </div>
+        ) : (
         <div className="space-y-4">
           {/* Progress */}
           <div className="flex gap-1">
@@ -762,8 +809,8 @@ export default function AdminOrders() {
           {manualStep === 3 && (
             <div className="space-y-3">
               <h3 className="font-semibold">Shipping address</h3>
-              {['name','address_line1','city','region','phone'].map(field => (
-                <Input key={field} label={field.replace('_', ' ')} floating value={manualAddress[field]} onChange={e => setManualAddress(prev => ({ ...prev, [field]: e.target.value }))} />
+              {ADDRESS_FIELDS.map(([field, label]) => (
+                <Input key={field} label={label} floating value={manualAddress[field]} onChange={e => setManualAddress(prev => ({ ...prev, [field]: e.target.value }))} />
               ))}
             </div>
           )}
@@ -807,15 +854,18 @@ export default function AdminOrders() {
                 </div>
                 <div className="px-4 py-3">
                   <span className="text-muted text-xs uppercase tracking-wider">Ship to</span>
-                  <div className="mt-0.5">{manualAddress.address_line1}, {manualAddress.city}</div>
+                  <div className="mt-0.5">{manualAddress.line1}, {manualAddress.city}</div>
                 </div>
                 <div className="px-4 py-3">
                   <span className="text-muted text-xs uppercase tracking-wider">Payment</span>
-                  <div className="mt-0.5 capitalize">{manualPayment.replace('_', ' ')}</div>
+                  <div className="mt-0.5">{paymentLabel(manualPayment)}</div>
                 </div>
-                <div className="px-4 py-3 font-semibold flex justify-between">
-                  <span>Total</span>
-                  <span>{formatCurrency(manualItems.reduce((s, i) => s + i.unit_price * i.quantity, 0))}</span>
+                <div className="px-4 py-3">
+                  <div className="font-semibold flex justify-between">
+                    <span>Total</span>
+                    <span>{formatCurrency(manualItems.reduce((s, i) => s + i.unit_price * i.quantity, 0))}</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted">Items only. No delivery fee or VAT is added.</p>
                 </div>
               </div>
             </div>
@@ -828,9 +878,9 @@ export default function AdminOrders() {
             </Button>
             {manualStep < 5 ? (
               <Button onClick={() => setManualStep(s => s + 1)} disabled={
-                (manualStep === 1 && !customerEmail.trim()) ||
+                (manualStep === 1 && (!customerEmail.trim() || (customerMode === 'new' && !customerName.trim()))) ||
                 (manualStep === 2 && manualItems.length === 0) ||
-                (manualStep === 3 && (!manualAddress.address_line1 || !manualAddress.city))
+                (manualStep === 3 && (!manualAddress.line1.trim() || !manualAddress.city.trim()))
               }>
                 Next <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
@@ -839,6 +889,7 @@ export default function AdminOrders() {
             )}
           </div>
         </div>
+        )}
       </Modal>
 
       <Modal open={!!confirmAction} onClose={() => setConfirmAction(null)} title={confirmAction?.label}>

@@ -152,10 +152,12 @@ export default function Sheet({
 
   const anchor = <span ref={anchorRef} hidden />;
   if (!mounted) return anchor;
+  // text-text here, not just on <body>: there it's the storefront theme's
+  // colour, which can be cream while the admin's panels are light.
   const portal = (node) => (
     <>
       {anchor}
-      {createPortal(<div className={themeClass}>{node}</div>, document.body)}
+      {createPortal(<div className={cn(themeClass, 'text-text')}>{node}</div>, document.body)}
     </>
   );
 
