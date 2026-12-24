@@ -46,7 +46,7 @@ export default function Register() {
   async function handleGoogleCredential(credential) {
     try {
       const refCode = getStoredRefCode();
-      const data = await loginWithGoogle(credential, refCode || undefined);
+      const data = await loginWithGoogle(credential, { referral_code: refCode || undefined });
       if (data.requires_totp) {
         // Unlikely for a brand-new account, but handle gracefully via Login page
         navigate('/login');
@@ -56,6 +56,13 @@ export default function Register() {
       toast.success('Welcome to UrbanPulse');
       navigate('/');
     } catch (err) {
+      const { requires_password, email } = err?.response?.data ?? {};
+      if (requires_password) {
+        // They have an account already. The sign-in page asks for its password.
+        useAuthStore.setState({ googleWaiting: { credential, email } });
+        navigate('/login');
+        return;
+      }
       toast.error(getServerMessage(err, 'Google sign-up failed. Try again.'));
     }
   }

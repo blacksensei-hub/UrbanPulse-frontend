@@ -91,8 +91,8 @@ export const authService = {
   // Login history
   loginHistory: () => api.get('/auth/login-history').then(r => r.data),
   // Google sign-in
-  googleSignIn:  (id_token, referral_code) =>
-    api.post('/auth/google', { id_token, referral_code }).then(r => r.data),
+  googleSignIn:  (id_token, { referral_code, password } = {}) =>
+    api.post('/auth/google', { id_token, referral_code, password }).then(r => r.data),
   linkGoogle:    (id_token, password) =>
     api.post('/auth/google/link', { id_token, password }).then(r => r.data),
   unlinkGoogle:  (password) =>

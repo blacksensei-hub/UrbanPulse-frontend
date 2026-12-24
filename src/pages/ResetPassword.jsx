@@ -21,8 +21,10 @@ export default function ResetPassword() {
     if (password.length < 8) return toast.error('Password must be at least 8 characters.');
     setSubmitting(true);
     try {
-      await authService.resetPassword(token, password);
-      toast.success('Password reset \u2014 sign in with your new password.');
+      const { google_removed } = await authService.resetPassword(token, password);
+      toast.success(google_removed
+        ? 'Password reset. Sign in with it, then link Google again on your account page.'
+        : 'Password reset \u2014 sign in with your new password.');
       navigate('/login');
     } catch (err) {
       toast.error(getServerMessage(err, 'Reset failed'));
