@@ -6,6 +6,9 @@ import { hasSessionHint, setSessionHint, clearSessionHint } from '../utils/sessi
 export const useAuthStore = create((set) => ({
   user: null,
   loading: true,
+  // Google's answer from the sign-up page, for the sign-in page to finish with:
+  // { credential, email }. Only in memory, and only until it's picked up.
+  googleWaiting: null,
   init: async () => {
     if (!hasSessionHint()) {
       set({ user: null, loading: false });
@@ -62,8 +65,9 @@ export const useAuthStore = create((set) => ({
     set({ user: null });
     clearSessionHint();
   },
-  loginWithGoogle: async (idToken, referralCode) => {
-    const data = await authService.googleSignIn(idToken, referralCode);
+  // `extra` is { referral_code } or { password }: see googleSignIn
+  loginWithGoogle: async (idToken, extra) => {
+    const data = await authService.googleSignIn(idToken, extra);
     // If TOTP required, data has { requires_totp, challenge_token } — don't set user yet
     if (data.user) { set({ user: data.user }); setSessionHint(); }
     return data;

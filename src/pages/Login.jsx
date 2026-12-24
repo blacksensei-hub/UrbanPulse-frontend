@@ -32,8 +32,16 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [submitting, setSubmitting] = useState(false);
 
+  // Google's answer and address, while we ask for the password of the account
+  // that's already there. That's once: from then on Google is enough. The sign-up
+  // page hands it over too.
+  const [google, setGoogle] = useState(() => useAuthStore.getState().googleWaiting);
+  const [googlePassword, setGooglePassword] = useState('');
+  useEffect(() => { useAuthStore.setState({ googleWaiting: null }); }, []);
+
+  const [step, setStep] = useState(google ? 'google' : 'credentials'); // 'credentials' | 'google' | 'totp'
+
   // TOTP step state
-  const [step, setStep] = useState('credentials'); // 'credentials' | 'totp'
   const [challengeToken, setChallengeToken] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
@@ -44,10 +52,10 @@ export default function Login() {
     if (!submitting) totpInputRef.current?.focus();
   }, [submitting]);
 
-  async function handleGoogleCredential(credential) {
+  async function handleGoogleCredential(credential, password) {
     setSubmitting(true);
     try {
-      const data = await loginWithGoogle(credential);
+      const data = await loginWithGoogle(credential, { password });
       if (data.requires_totp) {
         setChallengeToken(data.challenge_token);
         setStep('totp');
@@ -56,6 +64,12 @@ export default function Login() {
         navigate(destinationFor(data.user));
       }
     } catch (err) {
+      const { requires_password, email } = err?.response?.data ?? {};
+      if (requires_password) {
+        setGoogle({ credential, email });
+        setStep('google');
+        return;
+      }
       toast.error(getServerMessage(err, 'Google sign-in failed. Try again.'));
     } finally {
       setSubmitting(false);
@@ -197,6 +211,53 @@ export default function Login() {
                   Create one
                 </Link>
               </p>
+            </motion.div>
+          ) : step === 'google' ? (
+            <motion.div
+              key="google"
+              variants={fadeInUp}
+              initial="hidden"
+              animate="show"
+              exit={{ opacity: 0, y: -10 }}
+              className="w-full max-w-md rounded-xl border border-border bg-surface p-8 md:p-10"
+            >
+              <button
+                onClick={() => { setStep('credentials'); setGooglePassword(''); }}
+                className="mb-6 flex items-center gap-1.5 text-sm text-muted hover:text-text transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" /> Back
+              </button>
+
+              <p className="eyebrow mb-2">Account / Google</p>
+              <h1 className="font-display text-h2 font-bold tracking-tight">You already have an account.</h1>
+              <p className="mt-2 text-sm text-muted">
+                Enter your UrbanPulse password for <span className="break-words font-medium text-text">{google.email}</span>.
+                It&apos;s only this once: after that, you can sign in with Google alone.
+              </p>
+
+              <form
+                onSubmit={(e) => { e.preventDefault(); handleGoogleCredential(google.credential, googlePassword); }}
+                className="mt-7 space-y-4"
+              >
+                <Input
+                  floating
+                  autoFocus
+                  label="UrbanPulse password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={googlePassword}
+                  onChange={(e) => setGooglePassword(e.target.value)}
+                />
+                <div className="flex justify-end">
+                  <Link to="/forgot-password" className="text-xs text-muted hover:text-text">
+                    Don&apos;t know it? Reset it by email
+                  </Link>
+                </div>
+                <Button type="submit" size="lg" className="w-full" loading={submitting}>
+                  Sign in
+                </Button>
+              </form>
             </motion.div>
           ) : (
             <motion.div
