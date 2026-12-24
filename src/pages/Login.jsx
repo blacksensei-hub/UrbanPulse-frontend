@@ -39,9 +39,10 @@ export default function Login() {
   const [useRecovery, setUseRecovery] = useState(false);
   const totpInputRef = useRef(null);
 
+  // After a wrong code, back to the box. It can't have the focus while one is sent.
   useEffect(() => {
-    if (step === 'totp') totpInputRef.current?.focus();
-  }, [step]);
+    if (!submitting) totpInputRef.current?.focus();
+  }, [submitting]);
 
   async function handleGoogleCredential(credential) {
     setSubmitting(true);
@@ -85,12 +86,12 @@ export default function Login() {
     }
   }
 
-  async function submitTotp() {
+  async function submitTotp(code = totpCode) {
     const maxLen = useRecovery ? 8 : 6;
-    if (totpCode.length < maxLen) return;
+    if (code.length < maxLen) return;
     setSubmitting(true);
     try {
-      const data = await authService.verifyTotp({ challenge_token: challengeToken, code: totpCode });
+      const data = await authService.verifyTotp({ challenge_token: challengeToken, code });
       setUser(data.user);
       setSessionHint();
       toast.success('Welcome back');
@@ -98,7 +99,6 @@ export default function Login() {
     } catch (err) {
       toast.error(getServerMessage(err, 'Invalid code'));
       setTotpCode('');
-      totpInputRef.current?.focus();
     } finally {
       setSubmitting(false);
     }
@@ -120,10 +120,9 @@ export default function Login() {
       : raw;
     const trimmed = val.slice(0, maxLen);
     setTotpCode(trimmed);
-    // Auto-submit when 6-digit TOTP is complete (not for recovery codes)
-    if (!useRecovery && trimmed.length === 6) {
-      setTimeout(submitTotp, 50);
-    }
+    // Auto-submit when 6-digit TOTP is complete (not for recovery codes). It's
+    // passed along, because totpCode only has it from the next render on.
+    if (!useRecovery && /^\d{6}$/.test(trimmed)) submitTotp(trimmed);
   }
 
   return (
@@ -226,6 +225,7 @@ export default function Login() {
               <div className="mt-7 space-y-4">
                 <input
                   ref={totpInputRef}
+                  autoFocus
                   type="text"
                   inputMode={useRecovery ? 'text' : 'numeric'}
                   maxLength={useRecovery ? 8 : 6}
@@ -242,7 +242,7 @@ export default function Login() {
                   size="lg"
                   className="w-full"
                   loading={submitting}
-                  onClick={submitTotp}
+                  onClick={() => submitTotp()}
                   disabled={totpCode.length < (useRecovery ? 8 : 6)}
                 >
                   Verify
