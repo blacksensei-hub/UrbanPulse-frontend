@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
+import toast from 'react-hot-toast';
 
 import { Button, Input } from '../components/ui/index.jsx';
 import { authService } from '../services/index.js';
 import { fadeInUp } from '../lib/motion.js';
+import { getServerMessage } from '../utils/errors.js';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -18,9 +20,11 @@ export default function ForgotPassword() {
     try {
       await authService.forgotPassword(email);
       setSent(true);
-    } catch {
-      // Always show success · don't leak whether emails exist.
-      setSent(true);
+    } catch (err) {
+      // Refused for too many tries: nothing was sent, so say so. Anything else
+      // shows success · don't leak whether emails exist.
+      if (err?.response?.status === 429) toast.error(getServerMessage(err, 'Too many attempts. Try again later.'));
+      else setSent(true);
     } finally {
       setSubmitting(false);
     }
