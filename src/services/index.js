@@ -93,8 +93,8 @@ export const authService = {
   // Google sign-in
   googleSignIn:  (id_token, referral_code) =>
     api.post('/auth/google', { id_token, referral_code }).then(r => r.data),
-  linkGoogle:    (id_token) =>
-    api.post('/auth/google/link', { id_token }).then(r => r.data),
+  linkGoogle:    (id_token, password) =>
+    api.post('/auth/google/link', { id_token, password }).then(r => r.data),
   unlinkGoogle:  (password) =>
     api.delete('/auth/google/link', { data: { password } }).then(r => r.data),
   setPassword:   (password, proof) =>

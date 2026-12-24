@@ -1811,16 +1811,17 @@ function Security() {
   const [setupModal, setSetupModal] = useState(false);
   const [disableModal, setDisableModal] = useState(false);
 
-  // Google link state
+  // Google link state. The credential is Google's answer once somebody picks an
+  // account there, and it's good for an hour.
+  const [googleCredential, setGoogleCredential] = useState(null);
   const [unlinkModal, setUnlinkModal] = useState(false);
-  const [unlinkPassword, setUnlinkPassword] = useState('');
 
   // Password set/change state
   const [passwordModal, setPasswordModal] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  // What ProofInput asks for, before the password or 2FA changes
+  // What ProofInput asks for, before anything about signing in changes
   const [proof, setProof] = useState('');
   const proofAs = (field) => ({ [user?.has_password ? field : 'code']: proof });
 
@@ -1844,6 +1845,8 @@ function Security() {
   function closeModals() {
     setSetupModal(false);
     setDisableModal(false);
+    setGoogleCredential(null);
+    setUnlinkModal(false);
     setPasswordModal(false);
     setProof('');
     setNewPassword('');
@@ -1883,23 +1886,24 @@ function Security() {
     finally { setActing(false); }
   }
 
-  async function handleLinkGoogle(credential) {
+  async function handleLinkGoogle() {
+    setActing(true);
     try {
-      await authService.linkGoogle(credential);
+      await authService.linkGoogle(googleCredential, proof);
       toast.success('Google account linked');
+      closeModals();
       await reloadUser();
     } catch (err) {
       toast.error(getServerMessage(err, 'Could not link Google account'));
-    }
+    } finally { setActing(false); }
   }
 
   async function handleUnlinkGoogle() {
     setActing(true);
     try {
-      await authService.unlinkGoogle(unlinkPassword);
+      await authService.unlinkGoogle(proof);
       toast.success('Google sign-in removed');
-      setUnlinkModal(false);
-      setUnlinkPassword('');
+      closeModals();
       await reloadUser();
     } catch (err) {
       toast.error(getServerMessage(err, 'Could not remove Google sign-in'));
@@ -1966,7 +1970,7 @@ function Security() {
         <div className="mt-5">
           {user?.has_google ? (
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm text-muted">Google account: {user.email}</span>
+              <span className="text-sm text-muted">Your Google account is linked.</span>
               {user?.has_password ? (
                 <Button variant="outline" size="sm" onClick={() => setUnlinkModal(true)}>
                   Remove Google sign-in
@@ -1978,7 +1982,7 @@ function Security() {
           ) : (
             <div className="max-w-xs">
               <p className="mb-3 text-sm text-muted">Link your Google account for one-click sign-in.</p>
-              <GoogleSignInButton text="signin_with" onCredential={handleLinkGoogle} />
+              <GoogleSignInButton text="signin_with" onCredential={setGoogleCredential} />
             </div>
           )}
         </div>
@@ -2202,22 +2206,30 @@ function Security() {
         </div>
       </Modal>
 
+      {/* Link Google sign-in modal */}
+      <Modal open={!!googleCredential} onClose={closeModals} title="Link Google sign-in">
+        <div className="space-y-4">
+          <p className="text-sm text-muted">Enter your password to finish linking your Google account.</p>
+          <ProofInput hasPassword value={proof} onChange={setProof} />
+          <div className="flex justify-end gap-3">
+            <Button variant="ghost" onClick={closeModals}>Cancel</Button>
+            <Button loading={acting} onClick={handleLinkGoogle} disabled={!proof}
+              title={!proof ? 'Enter your password' : undefined}>
+              Link Google
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
       {/* Remove Google sign-in modal */}
-      <Modal open={unlinkModal} onClose={() => { setUnlinkModal(false); setUnlinkPassword(''); }} title="Remove Google sign-in">
+      <Modal open={unlinkModal} onClose={closeModals} title="Remove Google sign-in">
         <div className="space-y-4">
           <p className="text-sm text-muted">Enter your password to confirm.</p>
-          <Input
-            floating
-            label="Current password"
-            type="password"
-            autoComplete="current-password"
-            value={unlinkPassword}
-            onChange={(e) => setUnlinkPassword(e.target.value)}
-          />
+          <ProofInput hasPassword value={proof} onChange={setProof} />
           <div className="flex justify-end gap-3">
-            <Button variant="ghost" onClick={() => { setUnlinkModal(false); setUnlinkPassword(''); }}>Cancel</Button>
-            <Button variant="danger" loading={acting} onClick={handleUnlinkGoogle} disabled={!unlinkPassword}
-              title={!unlinkPassword ? 'Enter your password' : undefined}>
+            <Button variant="ghost" onClick={closeModals}>Cancel</Button>
+            <Button variant="danger" loading={acting} onClick={handleUnlinkGoogle} disabled={!proof}
+              title={!proof ? 'Enter your password' : undefined}>
               Remove
             </Button>
           </div>
