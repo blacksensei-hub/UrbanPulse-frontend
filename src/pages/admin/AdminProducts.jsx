@@ -14,8 +14,10 @@ import { usePullToRefresh } from '../../hooks/usePullToRefresh.js';
 import { useLongPress } from '../../hooks/useLongPress.js';
 import { useTableSelection } from '../../hooks/useTableSelection.js';
 import BulkSelectionBar from '../../components/admin/BulkSelectionBar.jsx';
+import InactiveTag from '../../components/admin/InactiveTag.jsx';
 import { CATEGORIES } from '../../lib/categories.js';
 import { getServerMessage } from '../../utils/errors.js';
+import { showBulkResult } from '../../utils/bulkResult.js';
 
 function MobileProductCard({ p, onEdit, onRemove, onLongPress, isSelected }) {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -39,6 +41,7 @@ function MobileProductCard({ p, onEdit, onRemove, onLongPress, isSelected }) {
             {p.is_preorder && (
               <span className="rounded-pill bg-accent/15 px-2 py-0.5 text-eyebrow text-accent-text shrink-0">Pre</span>
             )}
+            {!p.is_active && <InactiveTag />}
           </div>
           <div className="text-xs text-muted">{p.category}</div>
           <div className="mt-1 flex items-center gap-2 text-xs">
@@ -186,19 +189,21 @@ export default function AdminProducts() {
   const { selectedArray, count, toggle, toggleAll, clear, isSelected, isAllSelected } = useTableSelection();
   const [confirmAction, setConfirmAction] = useState(null); // { action, label, extra? }
   const [categoryInput, setCategoryInput] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   async function handleBulkProducts(action, extra) {
+    const LABELS = { activate: 'Activate', deactivate: 'Deactivate', set_category: 'Set category', delete: 'Delete' };
+    setBulkBusy(true);
     try {
-      const body = { ids: selectedArray, action, ...(extra ?? {}) };
-      const { succeeded, failed, warnings = [] } = await adminService.bulkProducts(body);
-      const LABELS = { activate: 'Activate', deactivate: 'Deactivate', set_category: 'Set category', delete: 'Delete' };
-      toast.success(`${LABELS[action]}: ${succeeded.length} succeeded${failed.length ? `, ${failed.length} failed` : ''}`);
-      if (warnings.length) toast(`${warnings.length} deactivated instead of deleted (has order history)`, { icon: '⚠️', duration: 4000 });
-      if (failed.length) toast.error(failed.slice(0, 3).map(f => f.reason).join(' · '), { duration: 5000 });
+      const result = await adminService.bulkProducts({ ids: selectedArray, action, ...(extra ?? {}) });
+      showBulkResult(LABELS[action], result, (id) => items.find(p => p.id === id)?.name);
       clear();
-      load();
     } catch (err) {
-      toast.error(err.response?.data?.error ?? 'Bulk action failed');
+      // Products are saved one by one, so some may have gone through.
+      toast.error(getServerMessage(err, "That didn't finish. The list shows which products changed."));
+    } finally {
+      setBulkBusy(false);
+      load();
     }
   }
 
@@ -260,7 +265,7 @@ export default function AdminProducts() {
       {/* Mobile card list */}
       <MobileProductList items={items} loading={loading} onRemove={remove} onLongPress={toggle} isSelected={isSelected} />
 
-      <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} />
+      <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} busy={bulkBusy} />
 
       {/* Desktop table */}
       <div className="hidden md:block card overflow-hidden">
@@ -355,6 +360,7 @@ export default function AdminProducts() {
                                 Featured
                               </span>
                             )}
+                            {!p.is_active && <InactiveTag />}
                           </div>
                           <div className="text-xs text-muted">{p.slug}</div>
                         </div>

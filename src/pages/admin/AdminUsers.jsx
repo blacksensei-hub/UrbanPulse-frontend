@@ -16,6 +16,7 @@ import { useTableSelection } from '../../hooks/useTableSelection.js';
 import BulkSelectionBar from '../../components/admin/BulkSelectionBar.jsx';
 import { exportCsv } from '../../utils/exportCsv.js';
 import { getServerMessage } from '../../utils/errors.js';
+import { showBulkResult } from '../../utils/bulkResult.js';
 
 function MobileUserCard({ u, onSetRole, onToggleBlock, onNavigate, onLongPress, isSelected }) {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -121,17 +122,24 @@ export default function AdminUsers() {
 
   const { selectedArray, count, toggle, toggleAll, clear, isSelected, isAllSelected } = useTableSelection();
   const [confirmAction, setConfirmAction] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   async function handleBulkUsers(action) {
+    const LABELS = { block: 'Block', unblock: 'Unblock' };
+    setBulkBusy(true);
     try {
-      const { succeeded, failed } = await adminService.bulkUsers({ ids: selectedArray, action });
-      const LABELS = { block: 'Block', unblock: 'Unblock' };
-      toast.success(`${LABELS[action]}: ${succeeded.length} succeeded${failed.length ? `, ${failed.length} failed` : ''}`);
-      if (failed.length) toast.error(failed.slice(0, 3).map(f => f.reason).join(' · '), { duration: 5000 });
+      const result = await adminService.bulkUsers({ ids: selectedArray, action });
+      showBulkResult(LABELS[action], result, (id) => {
+        const user = users.find(u => u.id === id);
+        return user?.name || user?.email;
+      });
       clear();
-      load();
     } catch (err) {
-      toast.error(err.response?.data?.error ?? 'Bulk action failed');
+      // Customers are saved one by one, so some may have gone through.
+      toast.error(getServerMessage(err, "That didn't finish. The list shows which customers changed."));
+    } finally {
+      setBulkBusy(false);
+      load();
     }
   }
 
@@ -193,7 +201,7 @@ export default function AdminUsers() {
             ))}
       </div>
 
-      <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} />
+      <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} busy={bulkBusy} />
 
       {/* Desktop table */}
       <div className="hidden md:block card overflow-hidden">

@@ -13,7 +13,9 @@ import { usePullToRefresh } from '../../hooks/usePullToRefresh.js';
 import { useLongPress } from '../../hooks/useLongPress.js';
 import { useTableSelection } from '../../hooks/useTableSelection.js';
 import BulkSelectionBar from '../../components/admin/BulkSelectionBar.jsx';
+import InactiveTag from '../../components/admin/InactiveTag.jsx';
 import { getServerMessage } from '../../utils/errors.js';
+import { showBulkResult } from '../../utils/bulkResult.js';
 
 const empty = {
   code: '',
@@ -44,7 +46,10 @@ function MobileCouponCard({ c, onEdit, onRemove, onLongPress, isSelected }) {
       <div className={cn('card p-4 space-y-2', isSelected && 'bg-accent/5 ring-2 ring-accent')} {...longPress}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="font-mono font-bold text-base">{c.code}</div>
+            <div className="flex items-center gap-2 font-mono font-bold text-base">
+              {c.code}
+              {!c.is_active && <InactiveTag />}
+            </div>
             <div className="text-sm text-muted">{discountLabel}</div>
           </div>
           <button
@@ -159,17 +164,21 @@ export default function AdminCoupons() {
 
   const { selectedArray, count, toggle, toggleAll, clear, isSelected, isAllSelected } = useTableSelection();
   const [confirmAction, setConfirmAction] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   async function handleBulkCoupons(action) {
+    const LABELS = { activate: 'Activate', deactivate: 'Deactivate', delete: 'Delete' };
+    setBulkBusy(true);
     try {
-      const { succeeded, failed } = await adminService.bulkCoupons({ ids: selectedArray, action });
-      const LABELS = { activate: 'Activate', deactivate: 'Deactivate', delete: 'Delete' };
-      toast.success(`${LABELS[action]}: ${succeeded.length} succeeded${failed.length ? `, ${failed.length} failed` : ''}`);
-      if (failed.length) toast.error(failed.slice(0, 3).map(f => f.reason).join(' · '), { duration: 5000 });
+      const result = await adminService.bulkCoupons({ ids: selectedArray, action });
+      showBulkResult(LABELS[action], result, (id) => coupons.find(c => c.id === id)?.code);
       clear();
-      load();
     } catch (err) {
-      toast.error(err.response?.data?.error ?? 'Bulk action failed');
+      // Coupons are saved one by one, so some may have gone through.
+      toast.error(getServerMessage(err, "That didn't finish. The list shows which coupons changed."));
+    } finally {
+      setBulkBusy(false);
+      load();
     }
   }
 
@@ -190,7 +199,7 @@ export default function AdminCoupons() {
       )}
       <AdminPageHeader
         title="Coupons"
-        subtitle={loading ? 'Loading…' : `${coupons.length} active codes`}
+        subtitle={loading ? 'Loading…' : `${coupons.filter((c) => c.is_active).length} active, ${coupons.length} in all`}
         actions={
           <Button size="sm" onClick={openCreate}>
             <Plus className="mr-1 h-4 w-4" /> New coupon
@@ -221,7 +230,7 @@ export default function AdminCoupons() {
             ))}
       </div>
 
-      <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} />
+      <BulkSelectionBar count={count} onClear={clear} actions={BULK_ACTIONS} busy={bulkBusy} />
 
       {/* Desktop table */}
       <div className="hidden md:block card overflow-hidden">
@@ -289,7 +298,10 @@ export default function AdminCoupons() {
                         onChange={() => toggle(c.id)}
                       />
                     </td>
-                    <td className="px-5 py-3 font-mono font-semibold">{c.code}</td>
+                    <td className="px-5 py-3 font-mono font-semibold">
+                      {c.code}
+                      {!c.is_active && <InactiveTag className="ml-2" />}
+                    </td>
                     <td className="px-5 py-3">
                       {c.type === 'free_shipping'
                         ? 'Free shipping'
