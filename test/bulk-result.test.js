@@ -38,3 +38,13 @@ test('a row that is no longer on the page still gets its reason', () => {
   const { left } = bulkSummary('Cancel', { succeeded: [], failed: failed(9) }, nameOf);
   assert.equal(left, 'Cancel: 1 failed\nreason 9');
 });
+
+test('a row that was changed in another way is not counted as a success', () => {
+  const result = { succeeded: [1, 2], failed: failed(3), warnings: [{ id: 2, message: 'Deactivated instead of deleted' }] };
+  assert.deepEqual(bulkSummary('Delete', result, nameOf), {
+    done: 'Delete: 1 succeeded',
+    instead: 'UP-2: Deactivated instead of deleted',
+    left: 'Delete: 1 failed\nUP-3: reason 3',
+  });
+  assert.equal(bulkSummary('Delete', { succeeded: [2], failed: [], warnings: result.warnings }, nameOf).done, '');
+});
