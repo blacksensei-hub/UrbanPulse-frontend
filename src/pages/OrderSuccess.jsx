@@ -42,6 +42,7 @@ export default function OrderSuccess() {
   const reference = params.get('reference');
   const cod       = params.get('cod');
   const [order, setOrder]     = useState(null);
+  const [cantOpen, setCantOpen] = useState(false);
   const [history, setHistory] = useState([]);
   const [confetti, setConfetti] = useState(false);
   const refreshCart = useCartStore((s) => s.refresh);
@@ -57,8 +58,9 @@ export default function OrderSuccess() {
       if (id) {
         try {
           setOrder(await orderService.get(id));
+          setCantOpen(false);
           orderService.history(id).then(setHistory).catch(() => {});
-        } catch { /* ignore */ }
+        } catch { setCantOpen(true); }
       }
     }
     load();
@@ -235,7 +237,8 @@ export default function OrderSuccess() {
               <Button variant="outline">Continue shopping</Button>
             </Link>
             {/* Guests have no account page to go to; they get tracking instead,
-                with their order number already filled in. */}
+                with their order number already filled in if this browser may
+                see the order. */}
             {id && user && (
               <Link to="/account/orders">
                 <Button>View your orders</Button>
@@ -244,6 +247,11 @@ export default function OrderSuccess() {
             {id && !user && order?.order_number && (
               <Link to={`/track?order=${encodeURIComponent(order.order_number)}`}>
                 <Button>Track this order</Button>
+              </Link>
+            )}
+            {!user && cantOpen && (
+              <Link to="/track">
+                <Button>Track your order</Button>
               </Link>
             )}
           </div>

@@ -19,6 +19,9 @@ export default function Login() {
   const [searchParams] = useSearchParams();
   const next = sameSitePath(searchParams.get('next'));
   const notice = searchParams.get('notice');
+  // From an order's link in an email. Whoever ordered without an account has
+  // nothing to sign in to, so they need the way to tracking.
+  const forOrder = /^\/account\/orders\/\d+$/.test(next ?? '');
   const { setUser, login, loginWithGoogle } = useAuthStore();
 
   // Honor `next` when present, except a non-admin landing on an admin `next`
@@ -149,6 +152,16 @@ export default function Login() {
                 <div className="mt-4 flex items-start gap-2 rounded-lg bg-highlight px-3 py-2.5 text-xs text-muted">
                   <Info className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                   <span>You&apos;re signed in as a different account. Sign in with an admin account to continue.</span>
+                </div>
+              )}
+
+              {forOrder && (
+                <div className="mt-4 flex items-start gap-2 rounded-lg bg-highlight px-3 py-2.5 text-xs text-muted">
+                  <Info className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>
+                    Sign in to see your order. Ordered without an account?{' '}
+                    <Link to="/track" className="text-accent-text underline underline-offset-2">Track your order</Link>
+                  </span>
                 </div>
               )}
 

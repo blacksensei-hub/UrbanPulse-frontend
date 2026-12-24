@@ -588,9 +588,13 @@ function DownloadReceiptButton({ orderId, orderNumber }) {
 
 // ─── Orders ──────────────────────────────────────────────────────────────────
 
+// Every order, or just the one in the address, opened (/account/orders/:id,
+// where the store's emails lead).
 function Orders() {
+  const { id: linkedId } = useParams();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [expanded, setExpanded] = useState(null);
   const [histories, setHistories] = useState({});
@@ -615,7 +619,10 @@ function Orders() {
 
   const load = useCallback(() => {
     setLoading(true);
-    return orderService.mine().then(setOrders).catch(() => {}).finally(() => setLoading(false));
+    return orderService.mine()
+      .then((rows) => { setOrders(rows); setFailed(false); })
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => { load(); }, [load, refreshKey]);
@@ -624,12 +631,15 @@ function Orders() {
     () => setRefreshKey((k) => k + 1),
   );
 
+  const start = useRef(null);
   const ptrIndicator = (
-    <PullToRefreshIndicator pulling={pulling} pullProgress={pullProgress} refreshing={refreshing} />
+    <>
+      <div ref={start} className="scroll-mt-32" />
+      <PullToRefreshIndicator pulling={pulling} pullProgress={pullProgress} refreshing={refreshing} />
+    </>
   );
 
-  function toggle(id) {
-    setExpanded((prev) => (prev === id ? null : id));
+  function loadDetails(id) {
     if (!histories[id]) {
       orderService.history(id).then((rows) => setHistories((h) => ({ ...h, [id]: rows }))).catch(() => {});
     }
@@ -638,7 +648,55 @@ function Orders() {
     }
   }
 
+  function toggle(id) {
+    setExpanded((prev) => (prev === id ? null : id));
+    loadDetails(id);
+  }
+
+  const linked = linkedId ? orders.find((o) => String(o.id) === linkedId) : null;
+  const openId = linked?.id;
+  useEffect(() => {
+    if (!openId) return;
+    setExpanded(openId);
+    loadDetails(openId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per order
+  }, [openId]);
+
+  // On a phone the account menu fills the screen, and a link to an order should
+  // show the order.
+  useEffect(() => {
+    if (!linkedId || loading) return;
+    if (start.current.getBoundingClientRect().top > window.innerHeight / 2) start.current.scrollIntoView({ behavior: 'instant' });
+  }, [linkedId, loading]);
+
   if (loading) return <>{ptrIndicator}<div className="text-sm text-muted">Loading…</div></>;
+  if (failed && orders.length === 0)
+    return (
+      <>
+        {ptrIndicator}
+        <div className="card p-10 flex flex-col items-center text-center">
+          <p className="font-display text-lg font-semibold">We couldn&apos;t load your orders</p>
+          <p className="mt-1 text-sm text-muted">Check your connection and try again.</p>
+          <Button className="mt-5" onClick={load}>Try again</Button>
+        </div>
+      </>
+    );
+  if (linkedId && !linked)
+    return (
+      <>
+        {ptrIndicator}
+        <div className="card p-10 flex flex-col items-center text-center">
+          <p className="font-display text-lg font-semibold">That order isn&apos;t in this account</p>
+          <p className="mt-1 max-w-sm text-sm text-muted">
+            If you ordered without signing in, or with another account, you can still track it with your order number.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link to="/account/orders"><Button variant="outline">All your orders</Button></Link>
+            <Link to="/track"><Button>Track an order</Button></Link>
+          </div>
+        </div>
+      </>
+    );
   if (orders.length === 0)
     return (
       <>
@@ -657,8 +715,9 @@ function Orders() {
   return (
     <>
       {ptrIndicator}
+      {linked && <Link to="/account/orders" className="mb-4 inline-block text-sm text-muted hover:text-text">← All orders</Link>}
       <ul className="space-y-3">
-        {orders.map((o) => (
+        {(linked ? [linked] : orders).map((o) => (
           <motion.li key={o.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="card p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -2282,6 +2341,7 @@ export default function Account() {
         <Route element={<AccountLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="orders" element={<Orders />} />
+          <Route path="orders/:id" element={<Orders />} />
           <Route path="wishlist" element={<Wishlist />} />
           <Route path="referrals" element={<Referrals />} />
           <Route path="rewards" element={<Rewards />} />
