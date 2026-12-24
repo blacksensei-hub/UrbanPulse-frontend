@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { hasSessionHint, clearSessionHint } from '../utils/sessionHint.js';
+import { signInLapsed } from '../utils/signInLapsed.js';
 
 const baseURL = import.meta.env.VITE_API_URL || '/api';
 
@@ -32,13 +33,7 @@ api.interceptors.response.use(
   (r) => r,
   async (error) => {
     const original = error.config;
-    if (
-      error.response?.status === 401 &&
-      original &&
-      !original._retry &&
-      !original.url.includes('/auth/') &&
-      hasSessionHint()
-    ) {
+    if (signInLapsed(error) && !original._retry && hasSessionHint()) {
       original._retry = true;
       try {
         refreshing = refreshing || api.post('/auth/refresh');

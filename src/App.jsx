@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import ViewAsBanner from './components/ViewAsBanner.jsx';
 import LoadingBar from './components/layout/LoadingBar.jsx';
@@ -197,6 +197,16 @@ export default function App() {
     recordPageView(location.pathname, { optedOut });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, authLoading]);
+
+  // Signing in or out changes whose bag it is. Finding out at the start who's
+  // here doesn't: the bag asked for above is already theirs.
+  const userId = user?.id ?? null;
+  const bagOwner = useRef();
+  useEffect(() => {
+    if (authLoading) return;
+    if (bagOwner.current !== undefined && bagOwner.current !== userId) refreshCart().catch(() => {});
+    bagOwner.current = userId;
+  }, [authLoading, userId, refreshCart]);
 
   return (
     <>
