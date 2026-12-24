@@ -1778,6 +1778,28 @@ function Wishlist() {
 
 // ─── Security ────────────────────────────────────────────────────────────────
 
+// Asks for the current password, or for a code if the account has none
+function ProofInput({ hasPassword, value, onChange }) {
+  return hasPassword ? (
+    <Input
+      floating
+      label="Current password"
+      type="password"
+      autoComplete="current-password"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  ) : (
+    <Input
+      floating
+      label="Authenticator or recovery code"
+      autoComplete="one-time-code"
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\s/g, '').toUpperCase())}
+    />
+  );
+}
+
 function Security() {
   const { user, setUser } = useAuthStore();
 
@@ -1786,8 +1808,8 @@ function Security() {
   const [setupStep, setSetupStep] = useState(null);
   const [verifyCode, setVerifyCode] = useState('');
   const [codesAcked, setCodesAcked] = useState(false);
+  const [setupModal, setSetupModal] = useState(false);
   const [disableModal, setDisableModal] = useState(false);
-  const [disablePassword, setDisablePassword] = useState('');
 
   // Google link state
   const [unlinkModal, setUnlinkModal] = useState(false);
@@ -1797,6 +1819,10 @@ function Security() {
   const [passwordModal, setPasswordModal] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
+  // What ProofInput asks for, before the password or 2FA changes
+  const [proof, setProof] = useState('');
+  const proofAs = (field) => ({ [user?.has_password ? field : 'code']: proof });
 
   // Sessions / history
   const [sessions, setSessions] = useState([]);
@@ -1815,12 +1841,22 @@ function Security() {
     } catch {}
   }
 
+  function closeModals() {
+    setSetupModal(false);
+    setDisableModal(false);
+    setPasswordModal(false);
+    setProof('');
+    setNewPassword('');
+    setConfirmPassword('');
+  }
+
   async function startSetup() {
     setActing(true);
     try {
-      const data = await authService.totpSetup();
+      const data = await authService.totpSetup(proofAs('password'));
       setSetupData(data);
       setSetupStep('scan');
+      closeModals();
     } catch (err) { toast.error(getServerMessage(err, 'Setup failed')); }
     finally { setActing(false); }
   }
@@ -1839,12 +1875,11 @@ function Security() {
   async function disableTotp() {
     setActing(true);
     try {
-      await authService.totpDisable(disablePassword);
+      await authService.totpDisable(proofAs('password'));
       setUser({ ...user, totp_enabled: false });
-      setDisableModal(false);
-      setDisablePassword('');
+      closeModals();
       toast.success('Two-factor authentication disabled');
-    } catch (err) { toast.error(getServerMessage(err, 'Incorrect password')); }
+    } catch (err) { toast.error(getServerMessage(err, 'Could not disable two-factor authentication')); }
     finally { setActing(false); }
   }
 
@@ -1876,11 +1911,10 @@ function Security() {
     if (newPassword !== confirmPassword) return toast.error('Passwords do not match');
     setActing(true);
     try {
-      await authService.setPassword(newPassword);
-      toast.success(user?.has_password ? 'Password updated' : 'Password set');
-      setPasswordModal(false);
-      setNewPassword('');
-      setConfirmPassword('');
+      const { message } = await authService.setPassword(newPassword, proofAs('current_password'));
+      toast.success(message);
+      closeModals();
+      authService.sessions().then(setSessions).catch(() => {});
       await reloadUser();
     } catch (err) {
       toast.error(getServerMessage(err, 'Could not set password'));
@@ -1904,6 +1938,8 @@ function Security() {
   }
 
   const totpEnabled = user?.totp_enabled;
+  const passwordNeedsProof = user?.has_password || totpEnabled;
+  const passwordFilledIn = newPassword && confirmPassword && (proof || !passwordNeedsProof);
 
   return (
     <div className="space-y-8 max-w-2xl">
@@ -2052,7 +2088,9 @@ function Security() {
             {totpEnabled ? (
               <Button variant="danger" size="sm" onClick={() => setDisableModal(true)}>Disable 2FA</Button>
             ) : (
-              <Button size="sm" loading={acting} onClick={startSetup}>Enable two-factor authentication</Button>
+              <Button size="sm" loading={acting} onClick={user?.has_password ? () => setSetupModal(true) : startSetup}>
+                Enable two-factor authentication
+              </Button>
             )}
           </div>
         )}
@@ -2132,22 +2170,32 @@ function Security() {
         </div>
       </div>
 
-      {/* Disable 2FA modal */}
-      <Modal open={disableModal} onClose={() => { setDisableModal(false); setDisablePassword(''); }} title="Disable two-factor authentication">
+      {/* Enable 2FA modal */}
+      <Modal open={setupModal} onClose={closeModals} title="Enable two-factor authentication">
         <div className="space-y-4">
-          <p className="text-sm text-muted">Enter your password to confirm you want to disable 2FA.</p>
-          <Input
-            floating
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            value={disablePassword}
-            onChange={(e) => setDisablePassword(e.target.value)}
-          />
+          <p className="text-sm text-muted">Enter your password to start.</p>
+          <ProofInput hasPassword value={proof} onChange={setProof} />
           <div className="flex justify-end gap-3">
-            <Button variant="ghost" onClick={() => { setDisableModal(false); setDisablePassword(''); }}>Cancel</Button>
-            <Button variant="danger" loading={acting} onClick={disableTotp} disabled={!disablePassword}
-              title={!disablePassword ? 'Enter your password' : undefined}>
+            <Button variant="ghost" onClick={closeModals}>Cancel</Button>
+            <Button loading={acting} onClick={startSetup} disabled={!proof}
+              title={!proof ? 'Enter your password' : undefined}>
+              Continue
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Disable 2FA modal */}
+      <Modal open={disableModal} onClose={closeModals} title="Disable two-factor authentication">
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            Enter {user?.has_password ? 'your password' : 'a code'} to confirm you want to disable 2FA.
+          </p>
+          <ProofInput hasPassword={user?.has_password} value={proof} onChange={setProof} />
+          <div className="flex justify-end gap-3">
+            <Button variant="ghost" onClick={closeModals}>Cancel</Button>
+            <Button variant="danger" loading={acting} onClick={disableTotp} disabled={!proof}
+              title={!proof ? `Enter ${user?.has_password ? 'your password' : 'a code'}` : undefined}>
               Disable 2FA
             </Button>
           </div>
@@ -2177,8 +2225,9 @@ function Security() {
       </Modal>
 
       {/* Set / change password modal */}
-      <Modal open={passwordModal} onClose={() => { setPasswordModal(false); setNewPassword(''); setConfirmPassword(''); }} title={user?.has_password ? 'Change password' : 'Set a password'}>
+      <Modal open={passwordModal} onClose={closeModals} title={user?.has_password ? 'Change password' : 'Set a password'}>
         <div className="space-y-4">
+          {passwordNeedsProof && <ProofInput hasPassword={user?.has_password} value={proof} onChange={setProof} />}
           <Input
             floating
             label="New password"
@@ -2197,9 +2246,9 @@ function Security() {
             onChange={(e) => setConfirmPassword(e.target.value)}
           />
           <div className="flex justify-end gap-3">
-            <Button variant="ghost" onClick={() => { setPasswordModal(false); setNewPassword(''); setConfirmPassword(''); }}>Cancel</Button>
-            <Button loading={acting} onClick={handleSetPassword} disabled={!newPassword || !confirmPassword}
-              title={!newPassword || !confirmPassword ? 'Fill in both password fields' : undefined}>
+            <Button variant="ghost" onClick={closeModals}>Cancel</Button>
+            <Button loading={acting} onClick={handleSetPassword} disabled={!passwordFilledIn}
+              title={!passwordFilledIn ? 'Fill in every field' : undefined}>
               {user?.has_password ? 'Update password' : 'Set password'}
             </Button>
           </div>

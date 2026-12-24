@@ -78,11 +78,12 @@ export const authService = {
   updateMe: (payload) => api.put('/auth/me', payload).then(r => r.data),
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }).then(r => r.data),
   resetPassword:  (token, password) => api.post('/auth/reset-password', { token, password }).then(r => r.data),
-  // TOTP
+  // TOTP. `proof` is the current password, or a code if the account has none:
+  // { password } or { code } here, { current_password } or { code } for a new password
   verifyTotp:  (payload) => api.post('/auth/login/verify-totp', payload).then(r => r.data),
-  totpSetup:   () => api.post('/auth/totp/setup').then(r => r.data),
+  totpSetup:   (proof) => api.post('/auth/totp/setup', proof).then(r => r.data),
   totpEnable:  (code) => api.post('/auth/totp/enable', { code }).then(r => r.data),
-  totpDisable: (password) => api.post('/auth/totp/disable', { password }).then(r => r.data),
+  totpDisable: (proof) => api.post('/auth/totp/disable', proof).then(r => r.data),
   // Sessions
   sessions:        () => api.get('/auth/sessions').then(r => r.data),
   revokeSession:   (id) => api.delete(`/auth/sessions/${id}`).then(r => r.data),
@@ -96,8 +97,8 @@ export const authService = {
     api.post('/auth/google/link', { id_token }).then(r => r.data),
   unlinkGoogle:  (password) =>
     api.delete('/auth/google/link', { data: { password } }).then(r => r.data),
-  setPassword:   (password) =>
-    api.post('/auth/password/set', { password }).then(r => r.data),
+  setPassword:   (password, proof) =>
+    api.post('/auth/password/set', { password, ...proof }).then(r => r.data),
   // Privacy (Ghana DPA)
   dataExport: async () => {
     const response = await api.get('/auth/me/data-export', { responseType: 'blob' });
