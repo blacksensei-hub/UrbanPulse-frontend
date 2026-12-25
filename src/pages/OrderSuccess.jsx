@@ -149,7 +149,7 @@ export default function OrderSuccess() {
               <dl className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-muted">Items</dt>
-                  <dd>{order.items?.length ?? 0}</dd>
+                  <dd>{(order.items ?? []).reduce((n, item) => n + item.quantity, 0)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-muted">Subtotal</dt>
