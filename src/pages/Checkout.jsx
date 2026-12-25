@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { forwardRef, useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Check, ChevronLeft, Lock, Phone, Truck } from 'lucide-react';
@@ -16,6 +16,7 @@ import { useViewAs } from '../hooks/useViewAs.js';
 import { Label } from '../components/ui/Instrument.jsx';
 import { formatCurrency, cn, sanitizePhone } from '../utils/format.js';
 import { imageUrl } from '../utils/image.js';
+import { missingDetails, refusedDetails } from '../utils/checkoutDetails.js';
 import { getErrorMessage, getServerMessage } from '../utils/errors.js';
 import { fadeInUp } from '../lib/motion.js';
 import { useFeature, useFreeDeliveryFrom, useSetting, useSettingsStore } from '../stores/settingsStore.js';
@@ -23,6 +24,7 @@ import { shippingFor, bundleDiscount, orderTotals, GHANA_REGIONS } from '../lib/
 import { useWhatsApp } from '../lib/whatsapp.js';
 
 const STEPS = ['Information', 'Shipping', 'Payment'];
+const ADDRESS_FIELDS = ['firstName', 'lastName', 'address', 'apartment', 'city', 'state', 'zip', 'phone'];
 
 // The page's shape while the bag and the prices are on their way.
 function CheckoutLoading() {
@@ -47,6 +49,31 @@ function CheckoutLoading() {
   );
 }
 
+// py-4 makes it as high as the text fields next to it.
+const RegionSelect = forwardRef(function RegionSelect({ value, error, ...rest }, ref) {
+  return (
+    <label className="block">
+      <span className="sr-only">Region</span>
+      <span className="relative block">
+        <select
+          ref={ref}
+          value={value}
+          autoComplete="address-level1"
+          aria-invalid={error ? true : undefined}
+          {...rest}
+          className={cn('input w-full appearance-none py-4 pr-9', !value && 'text-muted', error && 'border-error')}
+        >
+          <option value="">Region</option>
+          {GHANA_REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          {value && !GHANA_REGIONS.includes(value) && <option value={value}>{value}</option>}
+        </select>
+        <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted">▾</span>
+      </span>
+      {error && <span className="mt-1 block text-small text-error">{error}</span>}
+    </label>
+  );
+});
+
 export default function Checkout() {
   const navigate = useNavigate();
   const { state, retry } = useBagAndPrices();
@@ -66,8 +93,11 @@ export default function Checkout() {
   const [step, setStep]                 = useState(0);
   const [justCompleted, setJustCompleted] = useState(null);
   const prevStepRef = useRef(0);
-  const phoneRef = useRef(null);
-  const [pendingPhoneFocus, setPendingPhoneFocus] = useState(false);
+  // What to say at the fields of the first step: { field: words }.
+  const [missing, setMissing]           = useState({});
+  // The field to put the customer in, as soon as it's on screen.
+  const goTo = useRef(null);
+  const addressTyped = useRef(false); // whether the customer has started on an address
   const [submitting, setSubmitting]     = useState(false);
   // Set once order creation succeeds but payment init fails · the retry button
   // then re-attempts payment for THIS order instead of re-posting the cart.
@@ -129,7 +159,40 @@ export default function Checkout() {
   const totals = priced(loyaltyEnabled && applyPoints ? (pointsInput || maxEligiblePoints) : 0);
   const { tax, credit: creditUsed, points: pointsUsed, pointsGhs: pointsCediUsed, total } = totals;
 
-  function setField(k, v) { setForm((f) => ({ ...f, [k]: v })); }
+  function setField(k, v) {
+    if (ADDRESS_FIELDS.includes(k)) addressTyped.current = true;
+    setForm((f) => ({ ...f, [k]: v }));
+    // Either name will do, and what's said about them is at the first.
+    setMissing((m) => ({ ...m, [k === 'lastName' ? 'firstName' : k]: '' }));
+  }
+
+  // Says at each field what's missing, and goes to the first of them.
+  function askFor(found) {
+    goTo.current = Object.keys(found)[0];
+    setMissing(found);
+    setStep(0);
+  }
+
+  // Whether the order could be delivered. If not, the customer is asked for the rest.
+  function detailsGiven() {
+    const found = missingDetails(form);
+    const given = Object.keys(found).length === 0;
+    if (!given) askFor(found);
+    return given;
+  }
+
+  // For a field an order can't do without. It may only be on screen after the
+  // step the customer comes from has faded out.
+  const needed = (field) => ({
+    'aria-required': true,
+    error: missing[field],
+    ref: (el) => {
+      if (!el || goTo.current !== field) return;
+      goTo.current = null;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: 'center' }); // clear of the bars at the top and bottom
+    },
+  });
 
   function applySavedAddress(addr) {
     const [first, ...rest] = (addr.name || '').trim().split(' ');
@@ -145,10 +208,12 @@ export default function Checkout() {
       country: addr.country || 'Ghana',
       phone: addr.phone || '',
     }));
+    setMissing({});
     setSelectedAddressId(addr.id);
   }
 
   function selectNewAddress() {
+    setMissing({});
     setSelectedAddressId(null);
     setForm((f) => ({
       ...f,
@@ -191,12 +256,14 @@ export default function Checkout() {
     if (user && loyaltyEnabled) loyaltyService.me().then(setLoyalty).catch(() => {});
   }, [user, loyaltyEnabled]);
 
+  // The default address is filled in, unless the customer was faster: what they
+  // typed is where the order should go.
   useEffect(() => {
     if (!user) return;
     addressService.list().then((list) => {
       setSavedAddresses(list);
       const def = list.find((a) => a.is_default) ?? list[0];
-      if (def) applySavedAddress(def);
+      if (def && !addressTyped.current) applySavedAddress(def);
     }).catch(() => {});
   }, [user]);
 
@@ -211,13 +278,6 @@ export default function Checkout() {
   }, [step]);
 
   useEffect(() => {
-    if (step === 0 && pendingPhoneFocus) {
-      phoneRef.current?.focus();
-      setPendingPhoneFocus(false);
-    }
-  }, [step, pendingPhoneFocus]);
-
-  useEffect(() => {
     const method = form.paymentMethod;
     if (!paystackEnabled && (method === 'mobile_money' || method === 'card')) {
       setForm((f) => ({ ...f, paymentMethod: codEnabled ? 'cod' : '' }));
@@ -229,11 +289,7 @@ export default function Checkout() {
 
   async function placeOrder() {
     if (isViewAs) return toast.error('Checkout is disabled in view-as mode.');
-    if (form.paymentMethod === 'cod' && !form.phone.trim()) {
-      setStep(0);
-      setPendingPhoneFocus(true);
-      return toast.error('Phone number is required for Cash on Delivery');
-    }
+    if (!pendingOrder && !detailsGiven()) return;
     setSubmitting(true);
 
     // Step 1 · create the order (skipped entirely when retrying payment for an
@@ -265,7 +321,9 @@ export default function Checkout() {
         if (isCOD) { navigate(`/order-success?id=${order.id}&cod=1`); return; }
         setPendingOrder(order);
       } catch (err) {
-        toast.error(getErrorMessage(err, 'Could not place order'));
+        const refused = refusedDetails(err);
+        if (Object.keys(refused).length) askFor(refused);
+        else toast.error(getErrorMessage(err, 'Could not place order'));
         setSubmitting(false);
         return;
       }
@@ -375,7 +433,7 @@ export default function Checkout() {
                 {step === 0 && (
                   <div className="space-y-5">
                     <h2 className="font-display text-h3 font-bold">Contact</h2>
-                    <Input floating type="email" label="Email" value={form.email}
+                    <Input floating {...needed('email')} type="email" label="Email" value={form.email}
                       autoComplete="email" inputMode="email"
                       onChange={(e) => setField('email', e.target.value)} />
                     <h2 className="pt-2 font-display text-h3 font-bold">Shipping address</h2>
@@ -418,37 +476,24 @@ export default function Checkout() {
                     )}
                     {/* TODO: Future enhancement · integrate GhanaPostGPS digital address (GA-123-4567 format) lookup */}
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <Input floating label="First name" value={form.firstName} autoComplete="given-name"
+                      <Input floating {...needed('firstName')} label="First name" value={form.firstName} autoComplete="given-name"
                         onChange={(e) => setField('firstName', e.target.value)} />
                       <Input floating label="Last name" value={form.lastName} autoComplete="family-name"
                         onChange={(e) => setField('lastName', e.target.value)} />
                     </div>
-                    <Input floating label="Address" value={form.address} autoComplete="address-line1"
+                    <Input floating {...needed('address')} label="Address" value={form.address} autoComplete="address-line1"
                       onChange={(e) => setField('address', e.target.value)} />
                     <Input floating label="Apartment, suite, etc. (optional)" value={form.apartment} autoComplete="address-line2"
                       onChange={(e) => setField('apartment', e.target.value)} />
                     <div className="grid gap-4 sm:grid-cols-3">
-                      <Input floating label="City"  value={form.city}  autoComplete="address-level2" onChange={(e) => setField('city',  e.target.value)} />
+                      <Input floating {...needed('city')} label="City" value={form.city} autoComplete="address-level2" onChange={(e) => setField('city', e.target.value)} />
                       {/* Ghana's 16 regions (delivery can be priced by region), and the
                           GhanaPost GPS digital address couriers use, in place of the
                           US-style State and ZIP fields that were here. */}
-                      <label className="relative block">
-                        <span className="sr-only">Region</span>
-                        <select
-                          value={form.state}
-                          autoComplete="address-level1"
-                          onChange={(e) => setField('state', e.target.value)}
-                          className={cn('input h-full min-h-[52px] w-full appearance-none pr-9', !form.state && 'text-muted')}
-                        >
-                          <option value="">Region</option>
-                          {GHANA_REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                          {form.state && !GHANA_REGIONS.includes(form.state) && <option value={form.state}>{form.state}</option>}
-                        </select>
-                        <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted">▾</span>
-                      </label>
+                      <RegionSelect {...needed('state')} value={form.state} onChange={(e) => setField('state', e.target.value)} />
                       <Input floating label="GhanaPost GPS (optional)" value={form.zip} autoComplete="off" onChange={(e) => setField('zip', e.target.value.toUpperCase())} />
                     </div>
-                    <Input floating label="Phone" value={form.phone} ref={phoneRef}
+                    <Input floating {...needed('phone')} label="Phone" value={form.phone}
                       autoComplete="tel" inputMode="tel"
                       onChange={(e) => setField('phone', sanitizePhone(e.target.value))} />
                   </div>
@@ -560,7 +605,7 @@ export default function Checkout() {
                             {form.paymentMethod === 'cod' && (
                               <div className="mt-3 rounded-lg border border-border bg-surface p-3 text-xs text-muted">
                                 We&rsquo;ll call or WhatsApp you on{' '}
-                                <strong>{form.phone || 'your phone number'}</strong>{' '}
+                                <strong>{form.phone}</strong>{' '}
                                 to confirm your order before dispatch.
                               </div>
                             )}
@@ -660,7 +705,7 @@ export default function Checkout() {
               ) : <span />}
 
               {step < STEPS.length - 1 ? (
-                <Button onClick={() => setStep((s) => s + 1)}>Continue</Button>
+                <Button onClick={() => detailsGiven() && setStep((s) => s + 1)}>Continue</Button>
               ) : (
                 <div className="flex flex-col items-stretch gap-3 flex-1 max-w-sm ml-auto">
                   {/* Trust row */}
