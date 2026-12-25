@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
 import Harmattan from '../components/ui/Harmattan.jsx';
@@ -8,6 +9,7 @@ import MobileBottomNav from '../components/layout/MobileBottomNav.jsx';
 import ScrollProgress from '../components/layout/ScrollProgress.jsx';
 import BackToTop from '../components/layout/BackToTop.jsx';
 import PageTransition from '../components/layout/PageTransition.jsx';
+import PageSkeleton from '../components/layout/PageSkeleton.jsx';
 import { useSettingsStore } from '../stores/settingsStore.js';
 
 // Scroll-progress only makes sense on long-form reading pages · everywhere else
@@ -47,9 +49,11 @@ export default function MainLayout() {
       <div className="scroll-edge-top" aria-hidden="true" />
       <Navbar />
       <div aria-hidden className="h-[calc(5rem+var(--hud-h))] sm:h-[calc(6rem+var(--hud-h))]" />
-      <PageTransition id="main-content" className="above-harmattan flex-1">
-        <Outlet />
-      </PageTransition>
+      <Suspense fallback={<div className="above-harmattan flex-1"><PageSkeleton /></div>}>
+        <PageTransition id="main-content" className="above-harmattan flex-1">
+          <Outlet />
+        </PageTransition>
+      </Suspense>
       <div className="above-harmattan"><Footer /></div>
       <CartDrawer />
       <MobileBottomNav />
