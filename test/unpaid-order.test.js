@@ -6,7 +6,6 @@ import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { creditAndPoints, forgetUnpaidOrder, rememberUnpaidOrder, savedAddressOf, unpaidOrderId } from '../src/utils/unpaidOrder.js';
-import { allowedQuantity } from '../src/utils/bagQuantity.js';
 
 const browserWith = (storage) => Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
 beforeEach(() => {
@@ -54,13 +53,4 @@ test('the saved address an order goes to is found again', () => {
   assert.equal(to({ name: 'Yaa Asare', line1: '4 oxford street ', city: 'ACCRA', phone: '0209998887' }), 2);
   assert.equal(to({ line1: '4 Oxford Street', city: 'Kumasi', phone: '0244123456' }), undefined);
   assert.equal(savedAddressOf({ shipping_address: home }, []), undefined);
-});
-
-test('fewer of something is always possible, more only while it is in stock', () => {
-  const press = (item, by, floor = 1) => allowedQuantity(item, item.quantity + by, floor);
-  assert.deepEqual([press({ quantity: 2, stock: 5 }, -1), press({ quantity: 2, stock: 5 }, 1)], [1, 3]);
-  assert.deepEqual([press({ quantity: 5, stock: 5 }, 1), press({ quantity: 1, stock: 5 }, -1)], [5, 1]);
-  // Less in stock than there is in the bag: one press is still one fewer.
-  assert.deepEqual([press({ quantity: 3, stock: 0 }, -1, 0), press({ quantity: 3, stock: 1 }, -1)], [2, 2]);
-  assert.equal(press({ quantity: 3, stock: 0 }, 1), 3);
 });

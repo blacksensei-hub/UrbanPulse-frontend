@@ -10,6 +10,7 @@ import StickyActionBar from '../components/ui/StickyActionBar.jsx';
 import { useCartStore } from '../stores/cartStore.js';
 import { productService } from '../services/index.js';
 import { MetaRow } from '../components/ui/Instrument.jsx';
+import { mostOf } from '../utils/bagQuantity.js';
 import { formatCurrency, formatDate } from '../utils/format.js';
 import { showUndoToast } from '../utils/undoToast.jsx';
 import { useBagAndPrices } from '../hooks/useBagAndPrices.js';
@@ -205,7 +206,7 @@ export default function Cart() {
                         </span>
                         <button
                           onClick={() => setQuantity(item, qty + 1, 1)}
-                          disabled={qty >= item.stock}
+                          disabled={qty >= mostOf(item)}
                           className="grid h-11 w-11 place-items-center hover:bg-bg disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Increase"
                         >
@@ -216,7 +217,7 @@ export default function Cart() {
                         {formatCurrency(Number(item.price) * qty)}
                       </div>
                     </div>
-                    {qty >= item.stock && (
+                    {qty >= mostOf(item) && (
                       <p className="mt-1 text-xs text-muted">Max stock reached</p>
                     )}
                   </div>

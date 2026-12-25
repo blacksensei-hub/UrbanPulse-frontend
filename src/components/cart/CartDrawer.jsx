@@ -9,6 +9,7 @@ import LoadFailed from '../ui/LoadFailed.jsx';
 import ProductImage from '../ui/ProductImage.jsx';
 import { Label } from '../ui/Instrument.jsx';
 import { arrival } from '../../utils/arrival.js';
+import { mostOf } from '../../utils/bagQuantity.js';
 import { formatCurrency, formatDate, pluralize } from '../../utils/format.js';
 import { showUndoToast } from '../../utils/undoToast.jsx';
 import { useCountUp } from '../../hooks/useCountUp.js';
@@ -96,7 +97,7 @@ function SwipeItem({ it, onRemove, getQuantity, setQuantity, closeDrawer, prefer
               <span className="px-2 min-w-[24px] text-center font-medium text-small">{qty}</span>
               <button
                 onClick={() => setQuantity(it, qty + 1, 0)}
-                disabled={qty >= it.stock}
+                disabled={qty >= mostOf(it)}
                 aria-label="Increase quantity"
                 className="press w-11 h-11 flex items-center justify-center hover:text-accent-text disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
@@ -111,7 +112,7 @@ function SwipeItem({ it, onRemove, getQuantity, setQuantity, closeDrawer, prefer
               <Trash2 size={16} className="pointer-events-none" />
             </button>
           </div>
-          {qty >= it.stock && (
+          {qty >= mostOf(it) && (
             <p className="mt-1 text-xs text-muted">Max stock reached</p>
           )}
         </div>
