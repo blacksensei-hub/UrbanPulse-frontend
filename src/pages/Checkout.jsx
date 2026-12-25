@@ -1,4 +1,4 @@
-import { forwardRef, useState, useEffect, useRef } from 'react';
+import { forwardRef, useState, useEffect, useReducer, useRef } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Check, ChevronLeft, Lock, Phone, Truck } from 'lucide-react';
@@ -16,8 +16,10 @@ import { useViewAs } from '../hooks/useViewAs.js';
 import { Label } from '../components/ui/Instrument.jsx';
 import { formatCurrency, cn, sanitizePhone } from '../utils/format.js';
 import { imageUrl } from '../utils/image.js';
+import { arrivalOfAll } from '../utils/arrival.js';
 import { missingDetails, refusedDetails } from '../utils/checkoutDetails.js';
 import { getErrorMessage, getServerMessage } from '../utils/errors.js';
+import { closeAttempt, isSettled, keepAttempt, openAttempt, refused } from '../utils/orderAttempt.js';
 import { creditAndPoints, forgetUnpaidOrder, rememberUnpaidOrder, savedAddressOf, unpaidOrderId } from '../utils/unpaidOrder.js';
 import { fadeInUp } from '../lib/motion.js';
 import { useFeature, useFreeDeliveryFrom, useSetting, useSettingsStore } from '../stores/settingsStore.js';
@@ -26,6 +28,13 @@ import { useWhatsApp } from '../lib/whatsapp.js';
 
 const STEPS = ['Information', 'Shipping', 'Payment'];
 const ADDRESS_FIELDS = ['firstName', 'lastName', 'address', 'apartment', 'city', 'state', 'zip', 'phone'];
+const CANT_TELL = "We couldn't tell whether your order went through. Check your connection, then press the button again. You won't order twice.";
+
+const thankYouPage = ({ id, payment_method }) => `/order-success?id=${id}${payment_method === 'cod' ? '&cod=1' : ''}`;
+
+// For an order that's about to be placed (utils/orderAttempt.js). It can do
+// without one, but not without a connection.
+const newAttempt = () => orderService.newAttempt().then(keepAttempt, (err) => { if (!err.response) throw err; });
 
 // The page's shape while the bag and the prices are on their way.
 function CheckoutLoading() {
@@ -102,6 +111,11 @@ export default function Checkout() {
   const goTo = useRef(null);
   const addressTyped = useRef(false); // whether the customer has started on an address
   const [submitting, setSubmitting]     = useState(false);
+  // Whether we know what came of their last try (see findLastTry): 'loading',
+  // 'failed' or 'ready', like the bag and the prices.
+  const [lastTry, setLastTry]           = useState(() => (openAttempt() ? 'loading' : 'ready'));
+  const [wentThrough, setWentThrough]   = useState(null); // the order it placed
+  const [looks, lookAgain]              = useReducer((n) => n + 1, 0);
   // The order they left at the payment page, and the credit and points they have
   // with it: only known when they come back (see lookAtLastOrder), or when the
   // API says there's less than this page counted on (see orderRefused).
@@ -279,6 +293,34 @@ export default function Checkout() {
   // left, with the button still busy.
   useEffect(() => {
     if (authLoading) return undefined;
+    let left = false;
+    // They came here again without knowing whether their order went through. If it
+    // did, a cash order has emptied the bag, whatever this page still has in it. An
+    // online one waits for payment.
+    async function findLastTry() {
+      const attempt = openAttempt();
+      if (!attempt) return;
+      setLastTry('loading');
+      try {
+        const order = await orderService.attemptResult(attempt);
+        if (left) return;
+        if (order) closeAttempt();
+        if (order && isSettled(order)) {
+          forgetUnpaidOrder();
+          setWentThrough(order);
+          await refreshCart();
+        } else if (order) rememberUnpaidOrder(order.id);
+      } catch (err) {
+        if (left) return;
+        if (!err.response) { setLastTry('failed'); return; }
+        if (err.response.status === 409) { // it's in an account they're not signed in to
+          closeAttempt();
+          toast(getServerMessage(err, CANT_TELL), { duration: 8000 });
+        }
+        // After anything else, pressing the button finds out.
+      }
+      setLastTry('ready');
+    }
     async function lookAtLastOrder({ loaded }) {
       const id = unpaidOrderId();
       if (!id) return;
@@ -295,7 +337,10 @@ export default function Checkout() {
       addressTyped.current = true; // or their default address would be filled in over it
       applySavedAddress({ ...order.shipping_address, id: savedAddressOf(order, addresses ?? [])?.id ?? null });
     }
-    const look = (how) => lookAtLastOrder(how).catch(() => {}); // then they fill it in themselves
+    const look = async (how) => {
+      await findLastTry();
+      await lookAtLastOrder(how).catch(() => {}); // then they fill it in themselves
+    };
     const shownAgain = (e) => {
       if (!e.persisted) return;
       setSubmitting(false);
@@ -304,9 +349,9 @@ export default function Checkout() {
     };
     look({ loaded: true });
     window.addEventListener('pageshow', shownAgain);
-    return () => window.removeEventListener('pageshow', shownAgain);
+    return () => { left = true; window.removeEventListener('pageshow', shownAgain); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading]);
+  }, [authLoading, looks]);
 
   useEffect(() => {
     if (step > prevStepRef.current) {
@@ -332,14 +377,15 @@ export default function Checkout() {
     if (isViewAs) return toast.error('Checkout is disabled in view-as mode.');
     if (!detailsGiven()) return;
     setSubmitting(true);
+    toast.dismiss(); // what was said about the last press
     const isCOD = form.paymentMethod === 'cod';
 
     // Step 1 · create the order, as it's on screen now. If the last one wasn't
     // paid, because the payment page didn't open or they came back from it, this
     // one takes its place.
-    let order;
-    try {
-      order = await orderService.create({
+    async function send() {
+      const attempt = openAttempt() ?? await newAttempt();
+      const placed = await orderService.create({
         email: form.email,
         shipping_address: {
           name:    `${form.firstName} ${form.lastName}`.trim(),
@@ -358,17 +404,32 @@ export default function Checkout() {
         apply_loyalty_points:     pointsUsed > 0 ? pointsUsed : undefined,
         replaces:                 unpaidOrderId(),
         anyway:                   goOnAnyway.current || undefined,
+        attempt_token:            attempt,
       });
+      closeAttempt();
+      return placed;
+    }
+    let order;
+    try {
+      order = await send();
+      // The order they placed before, when no answer came. If it still waits for
+      // payment, what's on screen now takes its place, as above.
+      if (order.already_placed && !isSettled(order)) {
+        rememberUnpaidOrder(order.id);
+        order = await send();
+      }
     } catch (err) {
+      if (refused(err)) closeAttempt();
       orderRefused(err);
       setSubmitting(false);
       return;
     }
     goOnAnyway.current = false;
-    if (isCOD) {
+    if (isSettled(order)) {
+      if (order.already_placed) toast.success("Your order had already gone through, so we didn't place another.", { duration: 8000 });
       if (user) refreshUser(); // their store credit: what this order took can't go to the next
       forgetUnpaidOrder();
-      navigate(`/order-success?id=${order.id}&cod=1`);
+      navigate(thankYouPage(order));
       return;
     }
     rememberUnpaidOrder(order.id);
@@ -386,43 +447,48 @@ export default function Checkout() {
   }
 
   function orderRefused(err) {
-    const refused = refusedDetails(err);
-    if (Object.keys(refused).length) { askFor(refused); return; }
+    const found = refusedDetails(err);
+    if (Object.keys(found).length) { askFor(found); return; }
     // The API looked into the last order's payment first (see `replaces`), and
     // into the credit and points they have.
     const { paid, paying, credit, points } = err.response?.data?.details ?? {};
-    const reason = getErrorMessage(err, 'Could not place order');
+    const cantTell = Boolean(openAttempt());
+    const reason = cantTell ? getServerMessage(err, CANT_TELL) : getErrorMessage(err, 'Could not place order');
     if (paid) {
       toast.success(reason, { duration: 8000 });
       navigate(`/order-success?id=${paid}`);
       return;
     }
     // Some were spent in another tab, say. The total goes by what's left now.
-    const less = credit !== undefined;
-    if (less) {
+    if (credit !== undefined) {
       setAvailable({ credit, points });
       setCreditInput((typed) => Math.min(typed, credit));
       setPointsInput((typed) => Math.min(typed, points));
     }
     goOnAnyway.current = Boolean(paying);
-    toast.error(reason, { duration: paying || less ? 8000 : undefined });
-    if (err.response) refreshCart(); // it may be about something in the bag
+    toast.error(reason, { duration: cantTell || err.response?.status === 409 ? 8000 : undefined });
+    // It may be about something in the bag. If the order did go through, the bag
+    // is empty by now, and this page would no longer have the button.
+    if (err.response && !cantTell) refreshCart();
   }
 
-  if (state !== 'ready') {
+  const page = arrivalOfAll(state, lastTry);
+  if (page !== 'ready') {
     return (
       <>
         <SEO title="Checkout" />
-        {state === 'failed'
-          ? <LoadFailed page title="We couldn't load the checkout" onRetry={retry} />
+        {page === 'failed'
+          ? <LoadFailed page title="We couldn't load the checkout" onRetry={() => { retry(); lookAgain(); }} />
           : <CheckoutLoading />}
       </>
     );
   }
 
   if (items.length === 0) {
-    // They paid, but came back here instead of to the thank-you page.
-    if (lastOrder?.payment_status === 'paid') return <Navigate to={`/order-success?id=${lastOrder.id}`} replace />;
+    // They paid, but came back here instead of to the thank-you page. Or their
+    // order went through without their knowing: a cash order empties the bag.
+    const placed = wentThrough ?? (lastOrder?.payment_status === 'paid' && lastOrder);
+    if (placed) return <Navigate to={thankYouPage(placed)} replace />;
     return (
       <div className="container-site py-24 text-center">
         <h1 className="font-display text-h2 font-bold">Your cart is empty</h1>
@@ -439,6 +505,15 @@ export default function Checkout() {
         <Link to="/cart" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
           <ChevronLeft className="h-4 w-4" /> Back to cart
         </Link>
+
+        {/* There are new things in the bag since. */}
+        {wentThrough && (
+          <p className="mt-6 rounded-lg border border-border p-4 text-sm">
+            Your last order went through:{' '}
+            <Link to={thankYouPage(wentThrough)} className="font-semibold text-accent-text">{wentThrough.order_number}</Link>.
+            {' '}This is a new one.
+          </p>
+        )}
 
         <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_400px]">
           <div>

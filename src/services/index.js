@@ -34,6 +34,9 @@ export const cartService = {
 
 export const orderService = {
   create: (payload) => api.post('/orders', payload).then(r => r.data),
+  // See utils/orderAttempt.js. The second gives the order placed with it, or null.
+  newAttempt:    () => api.post('/orders/attempts').then(r => r.data.attempt_token),
+  attemptResult: (attempt_token) => api.post('/orders/attempts/result', { attempt_token }).then(r => r.data),
   get:    (id) => api.get(`/orders/${id}`).then(r => r.data),
   mine:   () => api.get('/orders/user/me').then(r => r.data),
   checkout: (order_id, payment_method) => api.post('/checkout/session', { order_id, payment_method }).then(r => r.data),
