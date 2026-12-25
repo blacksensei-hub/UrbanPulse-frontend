@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { settingsService } from '../services/index.js';
+import { freeDeliveryFrom } from '../utils/freeDelivery.js';
 
 // How long a fetched settings snapshot is considered fresh before the next
 // call to load() (App.jsx calls this on every navigation) triggers a real
@@ -31,3 +32,5 @@ export function useFeature(name) {
 export function useSetting(key, fallback = '') {
   return useSettingsStore(s => s.settings[key] ?? fallback);
 }
+
+export const useFreeDeliveryFrom = () => useSettingsStore(freeDeliveryFrom);

@@ -9,6 +9,7 @@ import { Label } from '../components/ui/Instrument.jsx';
 import ProductImage from '../components/ui/ProductImage.jsx';
 import { orderService } from '../services/index.js';
 import { formatDate } from '../utils/format.js';
+import { statusWords } from '../utils/statusWords.js';
 import { spring } from '../lib/motion.js';
 import { getServerMessage } from '../utils/errors.js';
 
@@ -22,17 +23,6 @@ const STAGES = [
   { key: 'delivered',  label: 'Delivered',      icon: HomeIcon,       reached: (s) => s === 'delivered' },
 ];
 const STAGE_STATUSES = { confirmed: ['paid'], processing: ['processing'], shipped: ['shipped'], delivered: ['delivered'] };
-
-const HEADLINE = {
-  pending: 'Waiting for payment',
-  awaiting_confirmation: "We've got your order",
-  paid: 'Confirmed',
-  processing: 'Being prepared',
-  shipped: 'On its way',
-  delivered: 'Delivered',
-  cancelled: 'Cancelled',
-  refunded: 'Refunded',
-};
 
 // "Questions about this order?" with the order number already in the chat.
 // Nothing shows until a WhatsApp number is set in Admin → Settings.
@@ -153,7 +143,7 @@ export default function TrackOrder() {
               <div className="flex items-end justify-between gap-4">
                 <div>
                   <Label className="block">{result.order_number}</Label>
-                  <h2 className="mt-1 font-display text-h2 font-semibold">{HEADLINE[result.status] ?? 'In progress'}</h2>
+                  <h2 className="mt-1 font-display text-h2 font-semibold">{statusWords(result.status)}</h2>
                 </div>
                 <span className="shrink-0 text-sm text-muted">Placed {formatDate(result.placed_at)}</span>
               </div>

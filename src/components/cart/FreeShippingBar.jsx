@@ -1,12 +1,14 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check } from 'lucide-react';
-import { useSetting } from '../../stores/settingsStore.js';
+import { useFreeDeliveryFrom } from '../../stores/settingsStore.js';
 import { formatCurrency } from '../../utils/format.js';
 import { springSoft } from '../../lib/motion.js';
 
 export default function FreeShippingBar({ subtotal }) {
   const prefersReduced = useReducedMotion();
-  const threshold = Number(useSetting('free_shipping_threshold_ghs', '1000'));
+  const threshold = useFreeDeliveryFrom();
+  // Its place is kept, so the Checkout button below doesn't move when it comes.
+  if (threshold === null) return <div aria-hidden className="mb-3 h-[26px]" />;
   const pct = Math.min(100, (Number(subtotal) / threshold) * 100);
   const unlocked = Number(subtotal) >= threshold;
   const remaining = threshold - Number(subtotal);

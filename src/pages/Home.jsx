@@ -13,7 +13,7 @@ import { productService, referralService } from '../services/index.js';
 import RecentlyViewed from '../components/product/RecentlyViewed.jsx';
 import { getStoredRefCode } from '../utils/referral.js';
 import { useAuthStore } from '../stores/authStore.js';
-import { useSetting } from '../stores/settingsStore.js';
+import { useFreeDeliveryFrom } from '../stores/settingsStore.js';
 import { Chapter, Statement, Label } from '../components/ui/Instrument.jsx';
 import ScrollScrubHero from '../components/home/ScrollScrubHero.jsx';
 import WeightGauge from '../components/home/WeightGauge.jsx';
@@ -153,11 +153,10 @@ const CLOTH_WALL = [
   '/media/compare.jpg',
   '/media/detail-pant.jpg',
 ];
-// The free-shipping perk's label is computed at render time from settings
-// (see `key: 'freeShipping'` below) rather than hardcoded here, so it stays
-// in sync with the admin-configurable free_shipping_threshold_ghs.
+// The first perk becomes "Free delivery over …" once the store's settings have
+// arrived with the amount, which the admin can change.
 const PERKS = [
-  { icon: Truck,       key: 'freeShipping' },
+  { icon: Truck,       label: 'Delivery across Ghana', key: 'freeShipping' },
   { icon: RotateCcw,   label: '30-day easy returns' },
   { icon: ShieldCheck, label: 'Secure checkout' },
   { icon: Sparkles,    label: 'New drops every Friday' },
@@ -191,7 +190,7 @@ export default function Home() {
   const dropOffer = useDropOffer();
   const [referrerName, setReferrerName] = useState(null);
   const user = useAuthStore((s) => s.user);
-  const freeShipThreshold = useSetting('free_shipping_threshold_ghs', '1000');
+  const freeFrom = useFreeDeliveryFrom();
   // 'video' | 'image' | 'solid' · strict degradation order, never goes backward.
   // Reduced-motion is applied at render time rather than baked in here, because
   // useReducedMotion() can settle after the first render.
@@ -291,8 +290,8 @@ export default function Home() {
             <div key={key ?? label} className="flex items-center gap-2.5">
               <Icon aria-hidden className="h-3.5 w-3.5 shrink-0 text-accent-text" />
               <Label className="truncate">
-                {key === 'freeShipping'
-                  ? `Free delivery over ${formatCurrency(freeShipThreshold)}`
+                {key === 'freeShipping' && freeFrom !== null
+                  ? `Free delivery over ${formatCurrency(freeFrom)}`
                   : label}
               </Label>
             </div>

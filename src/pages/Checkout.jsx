@@ -15,7 +15,7 @@ import { formatCurrency, cn, sanitizePhone } from '../utils/format.js';
 import { imageUrl } from '../utils/image.js';
 import { getErrorMessage, getServerMessage } from '../utils/errors.js';
 import { fadeInUp } from '../lib/motion.js';
-import { useFeature, useSetting, useSettingsStore } from '../stores/settingsStore.js';
+import { useFeature, useFreeDeliveryFrom, useSetting, useSettingsStore } from '../stores/settingsStore.js';
 import { shippingFor, bundleDiscount, orderTotals, GHANA_REGIONS } from '../lib/pricing.js';
 import { useWhatsApp } from '../lib/whatsapp.js';
 
@@ -32,7 +32,7 @@ export default function Checkout() {
   const paystackEnabled = useFeature('paystack');
   const loyaltyEnabled  = useFeature('loyalty');
   const settings   = useSettingsStore((s) => s.settings);
-  const freeThresh = Number(useSetting('free_shipping_threshold_ghs', '1000'));
+  const freeFrom   = useFreeDeliveryFrom();
   const taxPct     = Number(useSetting('tax_rate_percent', '12.5'));
   const whatsapp   = useWhatsApp('Hi UrbanPulse, I have a question before I place my order.');
 
@@ -625,9 +625,11 @@ export default function Checkout() {
                     <span className="flex items-center gap-1.5">
                       <Lock size={11} /> Secure checkout
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <Truck size={11} /> Free shipping on {formatCurrency(freeThresh)}+
-                    </span>
+                    {freeFrom !== null && (
+                      <span className="flex items-center gap-1.5">
+                        <Truck size={11} /> Free shipping on {formatCurrency(freeFrom)}+
+                      </span>
+                    )}
                     {/* The real number from Admin → Settings; hidden until one is set
                         (this used to show a "+233 XX XXX XXXX" placeholder). */}
                     {whatsapp && (

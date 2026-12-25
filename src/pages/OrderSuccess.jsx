@@ -9,6 +9,7 @@ import { orderService } from '../services/index.js';
 import { useCartStore } from '../stores/cartStore.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { formatCurrency, formatDate } from '../utils/format.js';
+import { statusWords } from '../utils/statusWords.js';
 import { fadeInUp, spring, staggerContainer } from '../lib/motion.js';
 import Confetti from '../components/ui/Confetti.jsx';
 import { vibrate } from '../utils/haptic.js';
@@ -117,8 +118,10 @@ export default function OrderSuccess() {
                   <Package className="h-5 w-5 text-accent-text" />
                   <span className="font-semibold font-mono text-sm">{order.order_number}</span>
                 </div>
-                <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold uppercase text-accent-text">
-                  {order.status}
+                <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent-text">
+                  {/* This page comes after paying, so a pending order is one whose
+                      payment the store hasn't heard about yet. */}
+                  {order.status === 'pending' ? 'Confirming your payment' : statusWords(order.status)}
                 </span>
               </div>
               <dl className="mt-4 space-y-2 text-sm">
@@ -222,7 +225,7 @@ export default function OrderSuccess() {
                       {i < history.length - 1 && <span className="my-1 w-px flex-1 bg-border" />}
                     </div>
                     <div className="pb-4">
-                      <div className="text-sm font-semibold capitalize">{h.status}</div>
+                      <div className="text-sm font-semibold">{statusWords(h.status)}</div>
                       {h.note && <div className="text-xs text-muted">{h.note}</div>}
                       <div className="text-xs text-muted">{formatDate(h.created_at)}</div>
                     </div>

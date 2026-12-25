@@ -20,6 +20,7 @@ import StarPicker from '../components/product/StarPicker.jsx';
 import { useFeature } from '../stores/settingsStore.js';
 import { formatCurrency, formatDate, pluralize, sanitizePhone } from '../utils/format.js';
 import { cn } from '../utils/format.js';
+import { statusWords } from '../utils/statusWords.js';
 import { imageProps } from '../utils/image.js';
 import { showUndoToast } from '../utils/undoToast.jsx';
 import { clearSessionHint } from '../utils/sessionHint.js';
@@ -725,8 +726,8 @@ function Orders() {
                 <div className="text-xs text-muted">{formatDate(o.created_at)}</div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold uppercase text-accent-text">
-                  {o.status}
+                <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent-text">
+                  {statusWords(o.status)}
                 </span>
                 {o.payment_method === 'cod' && (
                   <span className="rounded-full bg-border px-3 py-1 text-xs font-semibold text-text">Cash on delivery</span>
@@ -812,7 +813,7 @@ function Orders() {
                               {i < histories[o.id].length - 1 && <span className="my-1 w-px flex-1 bg-border" />}
                             </div>
                             <div className="pb-3">
-                              <div className="text-xs font-semibold capitalize">{h.status}</div>
+                              <div className="text-xs font-semibold">{statusWords(h.status)}</div>
                               {h.note && <div className="text-xs text-muted">{h.note}</div>}
                               <div className="text-xs text-muted">{formatDate(h.created_at)}</div>
                             </div>

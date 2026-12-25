@@ -10,7 +10,7 @@ import { useCartStore } from '../stores/cartStore.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { useWishlistStore } from '../stores/wishlistStore.js';
 import { useViewAs } from '../hooks/useViewAs.js';
-import { useFeature, useSetting } from '../stores/settingsStore.js';
+import { useFeature, useFreeDeliveryFrom } from '../stores/settingsStore.js';
 import { Label, Slashes } from '../components/ui/Instrument.jsx';
 import { titleCase, formatCurrency, formatDate, formatRelativeDate, cn } from '../utils/format.js';
 import { imageUrl, imageProps } from '../utils/image.js';
@@ -75,7 +75,7 @@ export default function ProductDetail() {
   const reviewsEnabled   = useFeature('reviews');
   const preordersEnabled = useFeature('preorders');
   const wishlistEnabled  = useFeature('wishlist');
-  const freeShipThreshold = useSetting('free_shipping_threshold_ghs', '1000');
+  const freeFrom = useFreeDeliveryFrom();
   const [flashDone, setFlashDone] = useState(false);
   const [zoomStyle, setZoomStyle] = useState({});
   const [showStickyATC, setShowStickyATC] = useState(false);
@@ -780,7 +780,7 @@ export default function ProductDetail() {
           {/* Perks */}
           <ul className="mt-8 grid grid-cols-1 gap-3 border-t border-border pt-6 sm:grid-cols-3">
             <li className="flex items-center gap-2 text-sm text-muted">
-              <Truck className="h-4 w-4 text-accent-text" /> Free shipping over {formatCurrency(freeShipThreshold)}
+              <Truck className="h-4 w-4 text-accent-text" /> {freeFrom === null ? 'Delivery across Ghana' : `Free shipping over ${formatCurrency(freeFrom)}`}
             </li>
             <li className="flex items-center gap-2 text-sm text-muted">
               <RotateCcw className="h-4 w-4 text-accent-text" /> 30-day returns

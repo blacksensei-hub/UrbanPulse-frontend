@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion, useMotionValue, animate } fr
 import { Link } from 'react-router-dom';
 import { X, Minus, Plus, Trash2, ShoppingBag, Lock, Truck } from 'lucide-react';
 import { useCartStore } from '../../stores/cartStore.js';
-import { useSetting } from '../../stores/settingsStore.js';
+import { useFreeDeliveryFrom } from '../../stores/settingsStore.js';
 import { Button } from '../ui/index.jsx';
 import ProductImage from '../ui/ProductImage.jsx';
 import { Label } from '../ui/Instrument.jsx';
@@ -146,7 +146,7 @@ export default function CartDrawer() {
   const prefersReduced  = useReducedMotion();
   const displaySubtotal = useCountUp(Number(cart.subtotal) || 0);
   const { getQuantity, setQuantity } = useDebouncedCartQuantity(update);
-  const freeShipThreshold = useSetting('free_shipping_threshold_ghs', '1000');
+  const freeFrom = useFreeDeliveryFrom();
 
   // `swiped`: the row already left by the swipe, so the list shouldn't
   // animate it out a second time.
@@ -272,10 +272,12 @@ export default function CartDrawer() {
                     <Lock size={12} className="flex-shrink-0" />
                     <span>Secure checkout</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <Truck size={12} className="flex-shrink-0" />
-                    <span>Free shipping over {formatCurrency(freeShipThreshold)}</span>
-                  </div>
+                  {freeFrom !== null && (
+                    <div className="flex items-center gap-1.5">
+                      <Truck size={12} className="flex-shrink-0" />
+                      <span>Free shipping over {formatCurrency(freeFrom)}</span>
+                    </div>
+                  )}
                 </div>
 
                 <Link to="/checkout" onClick={closeDrawer} className="block">
