@@ -6,11 +6,13 @@ import { cn, formatCurrency, formatDate, formatRelativeDate } from '../utils/for
 import { useFreeDeliveryFrom } from '../stores/settingsStore.js';
 import { Label } from '../components/ui/Instrument.jsx';
 import { swatchColor } from '../components/product/QuickView.jsx';
+import PreorderNote from '../components/product/PreorderNote.jsx';
 import ProductCard from '../components/product/ProductCard.jsx';
 import RecentlyViewed from '../components/product/RecentlyViewed.jsx';
 import ProductImage from '../components/ui/ProductImage.jsx';
 import WhatsAppAsk from '../components/product/WhatsAppAsk.jsx';
 import { SITE_URL } from '../lib/seoSchema.js';
+import { forSale } from '../utils/preorder.js';
 
 
 const EDITORIAL_META = {
@@ -93,7 +95,7 @@ export default function ProductDetailEditorial({
   prefersReduced,
   atcRef,
   isPreorder,
-  spotsLeft,
+  most,
   preordersEnabled,
   wishlistEnabled,
   wishlistBtnRef,
@@ -141,7 +143,7 @@ export default function ProductDetailEditorial({
             {colors.map((c) => {
               const hex = swatchColor(c);
               const oos = !product.variants.some(
-                (v) => v.color === c && (!selectedSize || v.size === selectedSize) && v.stock > 0,
+                (v) => v.color === c && (!selectedSize || v.size === selectedSize) && forSale(product, v) > 0,
               );
               return (
                 <button
@@ -177,7 +179,7 @@ export default function ProductDetailEditorial({
               const v = product.variants.find(
                 (x) => x.size === s && (!selectedColor || x.color === selectedColor),
               );
-              const oos = !v || v.stock <= 0;
+              const oos = forSale(product, v) === 0;
               return (
                 <button
                   key={s}
@@ -208,8 +210,8 @@ export default function ProductDetailEditorial({
           </button>
           <span className="w-9 text-center text-sm font-semibold">{quantity}</span>
           <button
-            onClick={() => setQuantity((q) => isPreorder ? q + 1 : Math.min(variant?.stock ?? 1, q + 1))}
-            disabled={!variant || (!isPreorder && (variant.stock <= 0 || quantity >= variant.stock))}
+            onClick={() => setQuantity((q) => Math.min(most, q + 1))}
+            disabled={quantity >= most}
             className="grid h-11 w-11 place-items-center hover:bg-surface disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Increase quantity"
           >
@@ -226,12 +228,13 @@ export default function ProductDetailEditorial({
             className="flex-1"
             onClick={handleAdd}
             loading={adding}
-            disabled={!variant || (!isPreorder && variant.stock <= 0) || (isPreorder && spotsLeft !== null && spotsLeft <= 0)}
+            disabled={most === 0}
           >
             {isPreorder ? <><Lock className="mr-2 h-4 w-4" />Pre-order</> : (variant && variant.stock <= 0 ? 'Out of stock' : 'Add to cart')}
           </Button>
         )}
       </div>
+      <PreorderNote product={product} />
 
       {wishlistEnabled && (
       <button

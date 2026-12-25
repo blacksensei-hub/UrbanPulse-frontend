@@ -1,3 +1,5 @@
+import { spotsLeft } from '../utils/preorder.js';
+
 // The site's own address, for canonical links, structured data and share
 // links. VITE_APP_URL wins when set; otherwise it's wherever the site is being
 // served from. The old fallback, 'https://urbanpulse.com', is a domain the
@@ -35,10 +37,7 @@ export function buildWebsiteSchema() {
 function computeAvailability(product) {
   const totalStock = (product.variants ?? []).reduce((s, v) => s + Number(v.stock ?? 0), 0);
   if (product.is_preorder) {
-    const spotsLeft = product.preorder_limit
-      ? Number(product.preorder_limit) - Number(product.preorder_count ?? 0)
-      : null;
-    return spotsLeft !== null && spotsLeft <= 0 ? 'https://schema.org/SoldOut' : 'https://schema.org/PreOrder';
+    return spotsLeft(product) === 0 ? 'https://schema.org/SoldOut' : 'https://schema.org/PreOrder';
   }
   return totalStock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock';
 }

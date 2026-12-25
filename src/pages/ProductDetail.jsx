@@ -19,6 +19,7 @@ import SwipeGallery from '../components/product/SwipeGallery.jsx';
 import SegmentedControl from '../components/ui/SegmentedControl.jsx';
 import Sheet from '../components/ui/Sheet.jsx';
 import NotifyMeSheet from '../components/product/NotifyMeSheet.jsx';
+import PreorderNote from '../components/product/PreorderNote.jsx';
 import SizeChart from '../components/product/SizeChart.jsx';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import FlashSaleTimer from '../components/product/FlashSaleTimer.jsx';
@@ -26,6 +27,7 @@ import { swatchColor } from '../components/product/QuickView.jsx';
 import StarPicker from '../components/product/StarPicker.jsx';
 import { triggerWishlistConfetti } from '../utils/confetti.js';
 import { vibrate } from '../utils/haptic.js';
+import { forSale } from '../utils/preorder.js';
 import { recordView } from '../utils/recentlyViewed.js';
 import ProductImage from '../components/ui/ProductImage.jsx';
 import RecentlyViewed from '../components/product/RecentlyViewed.jsx';
@@ -295,9 +297,7 @@ export default function ProductDetail() {
     product.compare_at_price && Number(product.compare_at_price) > Number(product.price);
 
   const isPreorder = !!product.is_preorder;
-  const spotsLeft = product.preorder_limit
-    ? Number(product.preorder_limit) - Number(product.preorder_count ?? 0)
-    : null;
+  const most = forSale(product, variant);
   const wishlisted = isWishlisted(product.id);
   const isEditorial = product.is_featured === true;
   const canonicalUrl = `${SITE_URL}/products/${product.slug}`;
@@ -367,7 +367,7 @@ export default function ProductDetail() {
               <p className="text-xs text-muted">{formatCurrency(variant?.price ?? product.price)}</p>
             </div>
             <Button size="sm" onClick={handleAdd} loading={adding}
-              disabled={!variant || (!isPreorder && variant.stock <= 0) || (isPreorder && spotsLeft !== null && spotsLeft <= 0)}>
+              disabled={most === 0 || (isPreorder && !preordersEnabled)}>
               {isPreorder ? 'Pre-order' : 'Add to cart'}
             </Button>
           </motion.div>
@@ -407,7 +407,7 @@ export default function ProductDetail() {
           prefersReduced={prefersReduced}
           atcRef={atcRef}
           isPreorder={isPreorder}
-          spotsLeft={spotsLeft}
+          most={most}
           preordersEnabled={preordersEnabled}
           wishlistEnabled={wishlistEnabled}
           wishlistBtnRef={wishlistBtnRef}
@@ -602,7 +602,7 @@ export default function ProductDetail() {
                 {colors.map((c) => {
                   const hex = swatchColor(c);
                   const oos = !product.variants.some(
-                    (v) => v.color === c && (!selectedSize || v.size === selectedSize) && v.stock > 0,
+                    (v) => v.color === c && (!selectedSize || v.size === selectedSize) && forSale(product, v) > 0,
                   );
                   return (
                     <button
@@ -643,7 +643,7 @@ export default function ProductDetail() {
                   const v = product.variants.find(
                     (x) => x.size === s && (!selectedColor || x.color === selectedColor),
                   );
-                  const oos = !v || v.stock <= 0;
+                  const oos = forSale(product, v) === 0;
                   return (
                     <button
                       key={s}
@@ -683,8 +683,8 @@ export default function ProductDetail() {
               </button>
               <span className="w-10 text-center text-sm font-semibold">{quantity}</span>
               <button
-                onClick={() => setQuantity((q) => isPreorder ? q + 1 : Math.min(variant?.stock ?? 1, q + 1))}
-                disabled={!variant || (!isPreorder && (variant.stock <= 0 || quantity >= variant.stock))}
+                onClick={() => setQuantity((q) => Math.min(most, q + 1))}
+                disabled={quantity >= most}
                 className="grid h-12 w-12 place-items-center hover:bg-surface disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="Increase quantity"
               >
@@ -701,7 +701,7 @@ export default function ProductDetail() {
                 className="flex-1 min-w-[160px] bg-accent text-on-accent"
                 onClick={handleAdd}
                 loading={adding}
-                disabled={!variant || (spotsLeft !== null && spotsLeft <= 0)}
+                disabled={most === 0}
               >
                 <Lock className="mr-2 h-4 w-4" />
                 Pre-order
@@ -753,16 +753,7 @@ export default function ProductDetail() {
             )}
           </div>
 
-          {isPreorder && product.preorder_ships_at && (
-            <p className="mt-3 text-sm font-medium text-accent-text">
-              Ships {formatDate(product.preorder_ships_at)}
-            </p>
-          )}
-          {isPreorder && spotsLeft !== null && spotsLeft <= 20 && spotsLeft > 0 && (
-            <p className="mt-1 text-xs text-muted">
-              {spotsLeft} spot{spotsLeft !== 1 ? 's' : ''} left
-            </p>
-          )}
+          <PreorderNote product={product} className="mt-3" />
           {!isPreorder && variant && variant.stock > 0 && variant.stock <= 5 && (
             <motion.p
               key={variant.id}

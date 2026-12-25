@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Minus, Plus } from 'lucide-react';
+import { Lock, Minus, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import Modal from '../ui/Modal.jsx';
 import { Button } from '../ui/index.jsx';
 import ProductImage from '../ui/ProductImage.jsx';
 import NotifyMeSheet from './NotifyMeSheet.jsx';
+import PreorderNote from './PreorderNote.jsx';
 import { productService } from '../../services/index.js';
 import { useCartStore } from '../../stores/cartStore.js';
+import { useFeature } from '../../stores/settingsStore.js';
 import { formatCurrency, cn } from '../../utils/format.js';
 import { vibrate } from '../../utils/haptic.js';
+import { forSale } from '../../utils/preorder.js';
 import { getServerMessage } from '../../utils/errors.js';
 
 const COLOR_MAP = {
@@ -41,6 +44,7 @@ export default function QuickView({ slug, open, onClose }) {
   // view steps aside while it's open, so only one sheet is ever on screen.
   const [notifyVariant, setNotifyVariant] = useState(null);
   const add = useCartStore((s) => s.add);
+  const preordersEnabled = useFeature('preorders');
 
   useEffect(() => {
     if (!open || !slug) return;
@@ -78,10 +82,11 @@ export default function QuickView({ slug, open, onClose }) {
         (!selectedColor || v.color === selectedColor),
     );
   }, [product, selectedSize, selectedColor]);
+  const most = product ? forSale(product, variant) : 0;
 
   async function handleAdd() {
     if (!variant) return toast.error('Pick your size and color first.');
-    if (variant.stock <= 0) return toast.error('Out of stock.');
+    if (most === 0) return toast.error('Out of stock.');
     setAdding(true);
     try {
       await add(variant.id, qty);
@@ -191,6 +196,7 @@ export default function QuickView({ slug, open, onClose }) {
                     </span>
                   )}
               </div>
+              <PreorderNote product={product} className="mt-2" />
             </div>
 
             {/* Color swatches */}
@@ -207,7 +213,7 @@ export default function QuickView({ slug, open, onClose }) {
                       (v) =>
                         v.color === c &&
                         (!selectedSize || v.size === selectedSize) &&
-                        v.stock > 0,
+                        forSale(product, v) > 0,
                     );
                     return (
                       <button
@@ -249,7 +255,7 @@ export default function QuickView({ slug, open, onClose }) {
                     const v = product.variants.find(
                       (x) => x.size === s && (!selectedColor || x.color === selectedColor),
                     );
-                    const oos = !v || v.stock <= 0;
+                    const oos = forSale(product, v) === 0;
                     return (
                       <button
                         key={s}
@@ -289,8 +295,8 @@ export default function QuickView({ slug, open, onClose }) {
                 </button>
                 <span className="w-8 text-center text-sm font-semibold">{qty}</span>
                 <button
-                  onClick={() => setQty((q) => Math.min(variant?.stock ?? 1, q + 1))}
-                  disabled={!variant || variant.stock <= 0 || qty >= variant.stock}
+                  onClick={() => setQty((q) => Math.min(most, q + 1))}
+                  disabled={qty >= most}
                   className="grid h-9 w-9 place-items-center hover:bg-surface disabled:opacity-40 disabled:cursor-not-allowed"
                   aria-label="Increase quantity"
                 >
@@ -299,18 +305,17 @@ export default function QuickView({ slug, open, onClose }) {
               </div>
             </div>
 
-            {variant && variant.stock <= 0 && !product.is_preorder ? (
+            {product.is_preorder && !preordersEnabled ? (
+              <p className="rounded-lg border border-border p-3 text-center text-sm text-muted">
+                Pre-orders are currently unavailable
+              </p>
+            ) : variant && most === 0 && !product.is_preorder ? (
               <Button size="lg" variant="outline" onClick={() => setNotifyVariant(variant)}>
                 Sold out · Notify me
               </Button>
             ) : (
-              <Button
-                size="lg"
-                onClick={handleAdd}
-                loading={adding}
-                disabled={!variant || variant.stock <= 0}
-              >
-                {variant && variant.stock <= 0 ? 'Out of stock' : 'Add to cart'}
+              <Button size="lg" onClick={handleAdd} loading={adding} disabled={most === 0}>
+                {product.is_preorder ? <><Lock className="mr-2 h-4 w-4" />Pre-order</> : 'Add to cart'}
               </Button>
             )}
 
