@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { Outlet, NavLink, Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -14,6 +14,7 @@ import { AdminMobileBarProvider, useAdminMobileBar } from '../lib/AdminMobileBar
 import { useAuthStore } from '../stores/authStore.js';
 import { spring } from '../lib/motion.js';
 import PageTransition from '../components/layout/PageTransition.jsx';
+import PageSkeleton from '../components/layout/PageSkeleton.jsx';
 
 const PAGE_TITLES = {
   '/admin': 'Today',
@@ -397,9 +398,11 @@ function AdminLayoutInner({ open, setOpen, collapsed, setCollapsed, pendingRetur
           )}
         </header>
 
-        <PageTransition className="flex-1 p-4 sm:p-6 lg:p-8 4xl:p-10">
-          <Outlet />
-        </PageTransition>
+        <Suspense fallback={<div className="flex-1 p-4 sm:p-6 lg:p-8 4xl:p-10"><PageSkeleton /></div>}>
+          <PageTransition className="flex-1 p-4 sm:p-6 lg:p-8 4xl:p-10">
+            <Outlet />
+          </PageTransition>
+        </Suspense>
       </div>
     </div>
   );

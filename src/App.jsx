@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import ViewAsBanner from './components/ViewAsBanner.jsx';
 import LoadingBar from './components/layout/LoadingBar.jsx';
+import PageSkeleton from './components/layout/PageSkeleton.jsx';
 import CookieConsent from './components/CookieConsent.jsx';
 import ScrollRestoration from './components/ScrollRestoration.jsx';
 
@@ -66,16 +67,6 @@ const AdminTemplates      = lazy(() => import('./pages/admin/AdminTemplates.jsx'
 const AdminPages          = lazy(() => import('./pages/admin/AdminPages.jsx'));
 const AdminPageEdit       = lazy(() => import('./pages/admin/AdminPageEdit.jsx'));
 const AdminDrops          = lazy(() => import('./pages/admin/AdminDrops.jsx'));
-
-function PageSkeleton() {
-  return (
-    <div className="container-site space-y-4 py-10">
-      <div className="skeleton h-8 w-1/3 rounded" />
-      <div className="skeleton h-4 w-2/3 rounded" />
-      <div className="skeleton h-64 w-full rounded" />
-    </div>
-  );
-}
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const { user, loading, setUser } = useAuthStore();
