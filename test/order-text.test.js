@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { describeEdit, paymentLabel, readAddress } from '../src/utils/orderText.js';
+import { describeEdit, paymentLabel, paymentState, readAddress } from '../src/utils/orderText.js';
 
 test('every way to pay has a name', () => {
   assert.equal(paymentLabel('cod'), 'Cash on delivery');
@@ -11,6 +11,11 @@ test('every way to pay has a name', () => {
   assert.equal(paymentLabel('manual_momo'), 'Mobile money');
   assert.equal(paymentLabel('something_new'), 'something_new');
   assert.equal(paymentLabel(null), '—');
+});
+
+test("a refund that isn't there yet shows in the payment", () => {
+  assert.deepEqual(['unpaid', 'paid', 'refunding', 'refund_failed', 'refunded'].map(paymentState),
+    ['unpaid', 'paid', 'refund being sent', 'refund waiting', 'refunded']);
 });
 
 test('an address from checkout is left as it is', () => {
@@ -56,8 +61,9 @@ test('item lines are named, and older ones fall back to their id', () => {
 test('refunds show their amount', () => {
   assert.deepEqual(edit('manual_refund', { amount: 0 }, { amount: 20, method: 'store_credit' }),
     { label: 'Manual refund', before: 'GH₵ 0.00', after: 'GH₵ 20.00' });
-  assert.deepEqual(edit('refund_failed', {}, { amount: 45, reference: 'r', error: 'e' }),
-    { label: 'Failed refund', before: '—', after: 'GH₵ 45.00' });
+  for (const [field, label] of [['refunding', 'Refund being sent'], ['refund_failed', 'Refund waiting'], ['return_refund', 'Refund of a return']]) {
+    assert.deepEqual(edit(field, {}, { amount: 45, reference: 'r', error: 'e' }), { label, before: '—', after: 'GH₵ 45.00' });
+  }
 });
 
 test('an internal note shows only the part that was added', () => {

@@ -16,6 +16,7 @@ import Modal from '../../components/ui/Modal.jsx';
 import BottomSheet from '../../components/admin/BottomSheet.jsx';
 import { staggerContainer, fadeInUp } from '../../lib/motion.js';
 import { getServerMessage } from '../../utils/errors.js';
+import { refundFailed } from '../../utils/refundFailed.js';
 
 // ── Greeting ─────────────────────────────────────────────────────
 
@@ -361,7 +362,7 @@ function ReturnApproveRowInner({ item, onDone }, ref) {
 
 // ── Returns Refund Queue ──────────────────────────────────────────
 
-function ReturnRefundRowInner({ item, onDone }, ref) {
+function ReturnRefundRowInner({ item, onDone, onFailed }, ref) {
   const [modalOpen, setModalOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [restock, setRestock] = useState(true);
@@ -377,11 +378,14 @@ function ReturnRefundRowInner({ item, onDone }, ref) {
     try {
       await adminService.refundReturn(item.id, { refund_amount_ghs: parseFloat(amount), restock });
       toast.success(`Refund issued for ${item.rma_number}`);
-      setModalOpen(false);
       onDone();
     } catch (err) {
-      toast.error(getServerMessage(err, 'Refund failed'));
-    } finally { setProcessing(false); }
+      refundFailed(err);
+      onFailed();
+    } finally {
+      setProcessing(false);
+      setModalOpen(false);
+    }
   }
 
   const resolutionLabel = { refund: 'Refund', store_credit: 'Store credit', exchange: 'Exchange' }[item.resolution] ?? item.resolution;
@@ -429,10 +433,10 @@ function ReturnRefundRowInner({ item, onDone }, ref) {
 }
 
 // ── Payments to refund ────────────────────────────────────────────
-// A payment for a cancelled order that Paystack wouldn't refund. Retry it,
+// A refund that Paystack refused, didn't answer, or couldn't finish. Retry it,
 // or refund the customer some other way and mark it done.
 
-function PaymentRefundRowInner({ item, onDone, onRetryFailed }, ref) {
+function PaymentRefundRowInner({ item, onDone, onFailed }, ref) {
   const [retrying, setRetrying] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [marking, setMarking] = useState(false);
@@ -441,25 +445,28 @@ function PaymentRefundRowInner({ item, onDone, onRetryFailed }, ref) {
   async function retry() {
     setRetrying(true);
     try {
-      await adminService.retryRefund(item.id);
+      await adminService.retryRefund(item.id, item.refund_id);
       toast.success(`${item.order_number} refunded`);
       onDone();
     } catch (err) {
-      toast.error(err?.response?.data?.error ?? 'Could not retry the refund');
-      onRetryFailed();
+      refundFailed(err);
+      onFailed();
     } finally { setRetrying(false); }
   }
 
   async function markDone() {
     setMarking(true);
     try {
-      await adminService.markRefundDone(item.id);
+      await adminService.markRefundDone(item.id, item.refund_id);
       toast.success(`${item.order_number} marked refunded`);
-      setConfirmOpen(false);
       onDone();
     } catch (err) {
-      toast.error(err?.response?.data?.error ?? 'Could not mark it refunded');
-    } finally { setMarking(false); }
+      toast.error(getServerMessage(err, 'Could not mark it refunded'));
+      onFailed();
+    } finally {
+      setMarking(false);
+      setConfirmOpen(false);
+    }
   }
 
   return (
@@ -474,7 +481,7 @@ function PaymentRefundRowInner({ item, onDone, onRetryFailed }, ref) {
         </div>
         <div className="mt-0.5 text-xs text-muted">
           <span className="tabular-nums font-display font-bold text-text">{formatCurrency(item.amount_ghs)}</span>
-          {' · '}Failed {formatRelativeDate(item.failed_at)}
+          {' · '}{item.reason}{' · '}{formatRelativeDate(item.failed_at)}
         </div>
         {item.error && <div className="mt-1 text-xs text-error">Paystack: {item.error}</div>}
       </button>
@@ -489,6 +496,9 @@ function PaymentRefundRowInner({ item, onDone, onRetryFailed }, ref) {
             Only mark this once you've sent <strong className="text-text">{formatCurrency(item.amount_ghs)}</strong> back
             to {item.customer_name}{item.customer_email && item.customer_email !== item.customer_name ? ` (${item.customer_email})` : ''} yourself,
             for example by mobile money or bank transfer. The store won't try Paystack again.
+          </p>
+          <p className="text-sm text-muted">
+            If Paystack gave no answer, press Retry refund first. It checks whether the money has gone back after all.
           </p>
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" onClick={() => setConfirmOpen(false)} disabled={marking}>Cancel</Button>
@@ -661,7 +671,7 @@ export default function AdminToday() {
   const shipItems   = (q.orders_to_ship ?? []).filter(o => !removed.ship.has(o.id));
   const approveItems = (q.returns_awaiting_approval ?? []).filter(r => !removed.approve.has(r.id));
   const refundItems = (q.returns_awaiting_refund ?? []).filter(r => !removed.refund.has(r.id));
-  const paymentItems = (q.payments_to_refund ?? []).filter(o => !removed.payment.has(o.id));
+  const paymentItems = (q.payments_to_refund ?? []).filter(o => !removed.payment.has(o.refund_id));
 
   // Adjusted counts (local)
   const codCount    = Math.max(0, (q.cod_count ?? 0) - removed.cod.size);
@@ -749,13 +759,13 @@ export default function AdminToday() {
       {(q.payments_to_refund_count ?? 0) > 0 && (
         <QueueSection
           title="Payments to refund"
-          subtitle="Paid after their order was cancelled, and Paystack refused the refund."
+          subtitle="Refunds that haven't gone through. Retry them, or pay the customer back yourself."
           count={paymentItems.length}
           totalCount={paymentCount}
           emptyLabel="Every payment has been refunded."
         >
           {paymentItems.map(o => (
-            <PaymentRefundRow key={o.id} item={o} onDone={() => removeItem('payment', o.id)} onRetryFailed={() => refetch()} />
+            <PaymentRefundRow key={o.refund_id} item={o} onDone={() => removeItem('payment', o.refund_id)} onFailed={refetch} />
           ))}
         </QueueSection>
       )}
@@ -812,7 +822,7 @@ export default function AdminToday() {
         emptyLabel="No returns awaiting refund."
       >
         {refundItems.map(r => (
-          <ReturnRefundRow key={r.id} item={r} onDone={() => removeItem('refund', r.id)} />
+          <ReturnRefundRow key={r.id} item={r} onDone={() => removeItem('refund', r.id)} onFailed={refetch} />
         ))}
       </QueueSection>
 

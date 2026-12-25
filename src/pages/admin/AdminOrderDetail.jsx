@@ -15,7 +15,8 @@ import MessageComposer from '../../components/admin/MessageComposer.jsx';
 import { adminService } from '../../services/index.js';
 import { cn, formatCurrency, formatDate, formatRelativeDate } from '../../utils/format.js';
 import { getServerMessage } from '../../utils/errors.js';
-import { ADDRESS_FIELDS, describeEdit, paymentLabel, readAddress } from '../../utils/orderText.js';
+import { ADDRESS_FIELDS, describeEdit, paymentLabel, paymentState, readAddress } from '../../utils/orderText.js';
+import { refundFailed } from '../../utils/refundFailed.js';
 
 const ALL_STATUSES = ['pending', 'awaiting_confirmation', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
 // Moves the backend tells the customer about (its utils/orderStatus.js).
@@ -242,7 +243,10 @@ export default function AdminOrderDetail() {
       setRefundReason('');
       loadOrder();
     } catch (err) {
-      toast.error(err?.response?.data?.error ?? 'Refund failed');
+      refundFailed(err);
+      if (err.response?.status === 400) return; // something to correct in the form
+      setRefundOpen(false);
+      loadOrder();
     } finally {
       setRefunding(false);
     }
@@ -338,7 +342,7 @@ export default function AdminOrderDetail() {
           </div>
           <div>
             <div className="text-xs text-muted uppercase tracking-wider">Payment</div>
-            <div className="mt-0.5">{paymentLabel(order.payment_method)} · {order.payment_status}</div>
+            <div className="mt-0.5">{paymentLabel(order.payment_method)} · {paymentState(order.payment_status)}</div>
           </div>
         </div>
         {order.admin_notes && (
