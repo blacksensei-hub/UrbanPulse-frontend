@@ -11,7 +11,7 @@ import { useCartStore } from '../stores/cartStore.js';
 import { productService } from '../services/index.js';
 import { MetaRow } from '../components/ui/Instrument.jsx';
 import { mostOf } from '../utils/bagQuantity.js';
-import { formatCurrency, formatDate } from '../utils/format.js';
+import { formatCurrency, formatDate, pluralize } from '../utils/format.js';
 import { showUndoToast } from '../utils/undoToast.jsx';
 import { useBagAndPrices } from '../hooks/useBagAndPrices.js';
 import { useCountUp } from '../hooks/useCountUp.js';
@@ -41,6 +41,7 @@ export default function Cart() {
   const { cart, update, remove, add } = useCartStore();
   const items = cart?.items ?? [];
   const { getQuantity, setQuantity } = useDebouncedCartQuantity(update);
+  const pieces = items.reduce((n, item) => n + getQuantity(item), 0);
   const taxPct = Number(useSetting('tax_rate_percent', '12.5'));
   const subtotal = items.reduce(
     (sum, i) => sum + Number(i.price) * getQuantity(i),
@@ -132,7 +133,7 @@ export default function Cart() {
 
       <BagPage>
         <p className="mt-1 text-sm text-muted">
-          {items.length} {items.length === 1 ? 'piece' : 'pieces'}
+          {pieces} {pluralize(pieces, 'piece')}
         </p>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">

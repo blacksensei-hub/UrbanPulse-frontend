@@ -10,7 +10,7 @@ import {
 import toast from 'react-hot-toast';
 
 import { adminService } from '../../services/index.js';
-import { formatCurrency, formatRelativeDate, formatDate, cn } from '../../utils/format.js';
+import { formatCurrency, formatRelativeDate, formatDate, pluralize, cn } from '../../utils/format.js';
 import { Button } from '../../components/ui/index.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import BottomSheet from '../../components/admin/BottomSheet.jsx';
@@ -179,7 +179,7 @@ function CodRowInner({ item, onDone }, ref) {
             <div className="text-sm font-medium">{item.customer_name}</div>
             <div className="text-xs text-muted mt-0.5">
               <span className="tabular-nums font-display font-bold text-text">{formatCurrency(item.total_ghs)}</span>
-              {' · '}{item.items_count} items{' · '}{formatRelativeDate(item.created_at)}
+              {' · '}{item.items_count} {pluralize(item.items_count, 'item')}{' · '}{formatRelativeDate(item.created_at)}
             </div>
           </div>
           <button onClick={() => setActionsOpen(true)} aria-label="Order actions" className="grid h-11 w-11 place-items-center rounded-md border border-border text-muted shrink-0">
