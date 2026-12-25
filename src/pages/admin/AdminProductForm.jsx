@@ -169,7 +169,7 @@ export default function AdminProductForm() {
       setIsDirty(false);
       navigate('/admin/products');
     } catch (err) {
-      toast.error(getServerMessage(err, 'Save failed'));
+      toast.error(getServerMessage(err, 'Save failed'), { duration: 8000 });
     } finally {
       setSaving(false);
     }

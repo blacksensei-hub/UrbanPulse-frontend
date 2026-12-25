@@ -140,7 +140,7 @@ export default function AdminProducts() {
       toast.success('Product deleted');
       load();
     } catch (err) {
-      toast.error(getServerMessage(err, 'Could not delete'));
+      toast.error(getServerMessage(err, 'Could not delete'), { duration: 8000 });
     }
   }
 
