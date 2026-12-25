@@ -155,7 +155,7 @@ export default function Cart() {
                 >
                   <Link
                     to={`/products/${item.slug}`}
-                    className="shrink-0 overflow-hidden rounded-md bg-border"
+                    className="shrink-0 self-start overflow-hidden rounded-md bg-border"
                   >
                     <ProductImage
                       src={item.image}
