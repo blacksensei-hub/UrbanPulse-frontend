@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Package, Download } from 'lucide-react';
+import { Check, Package, Download, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button } from '../components/ui/index.jsx';
 import SEO from '../components/SEO.jsx';
@@ -10,6 +10,7 @@ import { useCartStore } from '../stores/cartStore.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { formatCurrency, formatDate } from '../utils/format.js';
 import { statusWords } from '../utils/statusWords.js';
+import { forgetUnpaidOrder } from '../utils/unpaidOrder.js';
 import { fadeInUp, spring, staggerContainer } from '../lib/motion.js';
 import Confetti from '../components/ui/Confetti.jsx';
 import { vibrate } from '../utils/haptic.js';
@@ -50,31 +51,56 @@ export default function OrderSuccess() {
   const user = useAuthStore((s) => s.user);
   const prefersReduced = useReducedMotion();
 
+  // A cash order is known to be placed. A payment still has to be looked at.
+  const checking = Boolean(id) && !cod && !order && !cantOpen;
+  // Paid too late: the order had run out of time, or the customer had ordered
+  // something else in its place.
+  const cancelled = order?.status === 'cancelled';
+  const celebrate = !checking && !cancelled;
+
   useEffect(() => {
-    refreshCart();
     async function load() {
       if (reference && !cod) {
         try { await orderService.verify(reference); } catch { /* ignore */ }
       }
+      refreshCart(); // what they've paid for has left it
       if (id) {
         try {
-          setOrder(await orderService.get(id));
+          const found = await orderService.get(id);
+          setOrder(found);
+          if (found.payment_status === 'paid') forgetUnpaidOrder(id);
           setCantOpen(false);
           orderService.history(id).then(setHistory).catch(() => {});
         } catch { setCantOpen(true); }
       }
     }
     load();
+  }, [id, reference, cod, refreshCart]);
+
+  useEffect(() => {
+    if (!celebrate) return undefined;
     const t = setTimeout(() => { setConfetti(true); vibrate([40, 30, 40]); }, 400);
     return () => clearTimeout(t);
-  }, [id, reference, cod, refreshCart]);
+  }, [celebrate]);
 
   const firstName = user?.name?.split(' ')[0] ?? null;
 
+  function whatNow() {
+    if (checking) return "One moment, we're checking your payment.";
+    if (cancelled) {
+      return order.payment_status === 'unpaid'
+        ? "You haven't been charged for it."
+        : "We're sending your payment back to you. It can take a few days to arrive.";
+    }
+    if (cod) return "We'll call or WhatsApp you shortly to confirm. Cash will be collected on delivery.";
+    if (order?.status === 'pending') return "We're waiting to hear that your payment went through, and we'll email you when it has.";
+    return "Your order is confirmed. We'll also email a copy of your receipt.";
+  }
+
   return (
     <>
-      <Confetti trigger={confetti && !prefersReduced} />
-      <SEO title="Order confirmed" noindex />
+      <Confetti trigger={confetti && celebrate && !prefersReduced} />
+      <SEO title={cancelled ? 'Order cancelled' : 'Order confirmed'} noindex />
 
       <div className="container-site grid place-items-center py-16 md:py-24">
         <motion.div
@@ -90,24 +116,20 @@ export default function OrderSuccess() {
             transition={{ ...spring, delay: 0.1 }}
             className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-accent/15 text-accent-text"
           >
-            <Check className="h-8 w-8" />
+            {cancelled ? <X className="h-8 w-8" /> : <Check className="h-8 w-8" />}
           </motion.div>
 
           {/* Heading + order number */}
           <div className="mt-6 text-center">
             <h1 className="font-display text-display font-bold leading-[1.02] tracking-tight">
-              Thank you{firstName ? `, ${firstName}` : ''}.
+              {cancelled ? 'This order was cancelled.' : `Thank you${firstName ? `, ${firstName}` : ''}.`}
             </h1>
             {order && (
               <p className="mt-2 font-mono text-small text-muted tracking-wider">
                 {order.order_number}
               </p>
             )}
-            <p className="mt-3 text-muted max-w-sm mx-auto">
-              {cod
-                ? "We'll call or WhatsApp you shortly to confirm. Cash will be collected on delivery."
-                : "Your order is confirmed. We'll also email a copy of your receipt."}
-            </p>
+            <p className="mt-3 text-muted max-w-sm mx-auto">{whatNow()}</p>
           </div>
 
           {/* Order summary card */}
@@ -173,7 +195,7 @@ export default function OrderSuccess() {
                   You earned {order.loyalty.points_earned} points · {formatCurrency(order.loyalty.points_earned_ghs)} in rewards
                 </p>
               )}
-              <div className="mt-4 border-t border-border pt-4">
+              {!cancelled && <div className="mt-4 border-t border-border pt-4">
                 {(() => {
                   const isPaid  = order.payment_status === 'paid';
                   const isCOD   = order.payment_method === 'cod';
@@ -187,7 +209,7 @@ export default function OrderSuccess() {
                   }
                   return <DownloadReceiptButton orderId={order.id} orderNumber={order.order_number} />;
                 })()}
-              </div>
+              </div>}
             </div>
           )}
 

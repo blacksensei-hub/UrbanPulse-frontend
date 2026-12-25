@@ -1,5 +1,5 @@
 import { forwardRef, useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Check, ChevronLeft, Lock, Phone, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -10,7 +10,7 @@ import SEO from '../components/SEO.jsx';
 import { SummaryLoading } from '../components/cart/BagLoading.jsx';
 import { useCartStore } from '../stores/cartStore.js';
 import { useAuthStore } from '../stores/authStore.js';
-import { orderService, loyaltyService, addressService } from '../services/index.js';
+import { authService, orderService, loyaltyService, addressService } from '../services/index.js';
 import { useBagAndPrices } from '../hooks/useBagAndPrices.js';
 import { useViewAs } from '../hooks/useViewAs.js';
 import { Label } from '../components/ui/Instrument.jsx';
@@ -18,6 +18,7 @@ import { formatCurrency, cn, sanitizePhone } from '../utils/format.js';
 import { imageUrl } from '../utils/image.js';
 import { missingDetails, refusedDetails } from '../utils/checkoutDetails.js';
 import { getErrorMessage, getServerMessage } from '../utils/errors.js';
+import { creditAndPoints, forgetUnpaidOrder, rememberUnpaidOrder, savedAddressOf, unpaidOrderId } from '../utils/unpaidOrder.js';
 import { fadeInUp } from '../lib/motion.js';
 import { useFeature, useFreeDeliveryFrom, useSetting, useSettingsStore } from '../stores/settingsStore.js';
 import { shippingFor, bundleDiscount, orderTotals, GHANA_REGIONS } from '../lib/pricing.js';
@@ -77,8 +78,9 @@ const RegionSelect = forwardRef(function RegionSelect({ value, error, ...rest },
 export default function Checkout() {
   const navigate = useNavigate();
   const { state, retry } = useBagAndPrices();
-  const { cart }  = useCartStore();
+  const { cart, refresh: refreshCart } = useCartStore();
   const user      = useAuthStore((s) => s.user);
+  const authLoading = useAuthStore((s) => s.loading);
   const items     = cart?.items ?? [];
   const prefersReduced = useReducedMotion();
   const { isViewAs } = useViewAs();
@@ -99,9 +101,12 @@ export default function Checkout() {
   const goTo = useRef(null);
   const addressTyped = useRef(false); // whether the customer has started on an address
   const [submitting, setSubmitting]     = useState(false);
-  // Set once order creation succeeds but payment init fails · the retry button
-  // then re-attempts payment for THIS order instead of re-posting the cart.
-  const [pendingOrder, setPendingOrder] = useState(null);
+  // The order they left at the payment page, and the credit and points they have
+  // with it: only known when they come back (see lookAtLastOrder).
+  const [lastOrder, setLastOrder] = useState(null);
+  const [available, setAvailable] = useState(null);
+  // Whether they've been told that its payment may still be going through.
+  const goOnAnyway = useRef(false);
   const [couponPreview, setCouponPreview] = useState(null);
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError]   = useState('');
@@ -140,10 +145,10 @@ export default function Checkout() {
   const expressFee       = shippingFor({ subtotal, method: 'express', region: form.state, settings });
   const bundle           = bundleDiscount(items, settings);
   const discount         = couponPreview?.discount ?? 0;
-  const availableCredit  = Number(user?.store_credit_ghs ?? 0);
+  const availableCredit  = available?.credit ?? Number(user?.store_credit_ghs ?? 0);
   const redeemRate       = Number(loyalty?.redeem_rate_ghs ?? 0.1);
   const minRedeemPoints  = Number(loyalty?.min_redeem_points ?? 100);
-  const pointsBalance    = Number(loyalty?.balance ?? 0);
+  const pointsBalance    = available?.points ?? Number(loyalty?.balance ?? 0);
   // Tax, store credit, points and the total come from orderTotals, the same
   // function the server charges with (lib/pricing.js mirrors the backend's;
   // test/pricing-parity.test.js checks they match). Applied coupon → store
@@ -227,7 +232,7 @@ export default function Checkout() {
     if (!code) { setCouponPreview(null); setCouponError(''); return; }
     setCouponLoading(true); setCouponError('');
     try {
-      const result = await orderService.previewCoupon({ coupon_code: code, subtotal, shipping_method: form.shipping, region: form.state });
+      const result = await orderService.previewCoupon({ coupon_code: code, subtotal, shipping_method: form.shipping, region: form.state, replaces: unpaidOrderId() });
       setCouponPreview(result); setCouponError('');
     } catch (err) {
       setCouponPreview(null);
@@ -267,6 +272,40 @@ export default function Checkout() {
     }).catch(() => {});
   }, [user]);
 
+  // Coming back from the payment page. Some browsers load this page again: then
+  // it's filled in from the order that wasn't paid. Others show it as it was
+  // left, with the button still busy.
+  useEffect(() => {
+    if (authLoading) return undefined;
+    async function lookAtLastOrder({ loaded }) {
+      const id = unpaidOrderId();
+      if (!id) return;
+      const [order, me, points, addresses] = await Promise.all([
+        orderService.get(id),
+        ...(user ? [authService.me(), loyaltyService.me(), addressService.list()].map((asked) => asked.catch(() => null)) : []),
+      ]);
+      setLastOrder(order);
+      if (me) setAvailable(creditAndPoints({ credit: me.user.store_credit_ghs, points: points?.balance }, order));
+      if (order.status !== 'pending') { forgetUnpaidOrder(id); return; }
+      if (!loaded) return;
+      setForm((f) => (f.email && f.email !== user?.email ? f : { ...f, email: order.email }));
+      if (addressTyped.current) return;
+      addressTyped.current = true; // or their default address would be filled in over it
+      applySavedAddress({ ...order.shipping_address, id: savedAddressOf(order, addresses ?? [])?.id ?? null });
+    }
+    const look = (how) => lookAtLastOrder(how).catch(() => {}); // then they fill it in themselves
+    const shownAgain = (e) => {
+      if (!e.persisted) return;
+      setSubmitting(false);
+      refreshCart();
+      look({ loaded: false });
+    };
+    look({ loaded: true });
+    window.addEventListener('pageshow', shownAgain);
+    return () => window.removeEventListener('pageshow', shownAgain);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading]);
+
   useEffect(() => {
     if (step > prevStepRef.current) {
       setJustCompleted(prevStepRef.current);
@@ -289,59 +328,74 @@ export default function Checkout() {
 
   async function placeOrder() {
     if (isViewAs) return toast.error('Checkout is disabled in view-as mode.');
-    if (!pendingOrder && !detailsGiven()) return;
+    if (!detailsGiven()) return;
     setSubmitting(true);
+    const isCOD = form.paymentMethod === 'cod';
 
-    // Step 1 · create the order (skipped entirely when retrying payment for an
-    // order that already exists: the cart survives a failed payment init, but
-    // re-posting it would create a duplicate order).
-    let order = pendingOrder;
-    if (!order) {
-      if (items.length === 0) { setSubmitting(false); return toast.error('Your cart is empty'); }
-      try {
-        const isCOD = form.paymentMethod === 'cod';
-        order = await orderService.create({
-          email: form.email,
-          shipping_address: {
-            name:    `${form.firstName} ${form.lastName}`.trim(),
-            line1:   form.address,
-            line2:   form.apartment,
-            city:    form.city,
-            state:   form.state,
-            zip:     form.zip,
-            country: form.country,
-            phone:   form.phone,
-          },
-          shipping_method:          form.shipping,
-          coupon_code:              form.coupon.trim() || undefined,
-          payment_method:           isCOD ? 'cod' : 'paystack',
-          apply_store_credit_ghs:   creditUsed > 0 ? creditUsed : undefined,
-          apply_loyalty_points:     pointsUsed > 0 ? pointsUsed : undefined,
-        });
-        if (isCOD) { navigate(`/order-success?id=${order.id}&cod=1`); return; }
-        setPendingOrder(order);
-      } catch (err) {
-        const refused = refusedDetails(err);
-        if (Object.keys(refused).length) askFor(refused);
-        else toast.error(getErrorMessage(err, 'Could not place order'));
-        setSubmitting(false);
-        return;
-      }
+    // Step 1 · create the order, as it's on screen now. If the last one wasn't
+    // paid, because the payment page didn't open or they came back from it, this
+    // one takes its place.
+    let order;
+    try {
+      order = await orderService.create({
+        email: form.email,
+        shipping_address: {
+          name:    `${form.firstName} ${form.lastName}`.trim(),
+          line1:   form.address,
+          line2:   form.apartment,
+          city:    form.city,
+          state:   form.state,
+          zip:     form.zip,
+          country: form.country,
+          phone:   form.phone,
+        },
+        shipping_method:          form.shipping,
+        coupon_code:              form.coupon.trim() || undefined,
+        payment_method:           isCOD ? 'cod' : 'paystack',
+        apply_store_credit_ghs:   creditUsed > 0 ? creditUsed : undefined,
+        apply_loyalty_points:     pointsUsed > 0 ? pointsUsed : undefined,
+        replaces:                 unpaidOrderId(),
+        anyway:                   goOnAnyway.current || undefined,
+      });
+    } catch (err) {
+      orderRefused(err);
+      setSubmitting(false);
+      return;
     }
+    goOnAnyway.current = false;
+    if (isCOD) {
+      forgetUnpaidOrder();
+      navigate(`/order-success?id=${order.id}&cod=1`);
+      return;
+    }
+    rememberUnpaidOrder(order.id);
 
-    // Step 2 · start payment for the (now-guaranteed) existing order. A failure
-    // here is NOT a failed order: say so, and let the button retry this step only.
+    // Step 2 · open its payment page. If that fails, they can press the button
+    // again, or change something first.
     try {
       const session = await orderService.checkout(order.id, form.paymentMethod);
       if (session?.url) { window.location.href = session.url; }
       else { navigate(`/order-success?id=${order.id}`); }
-    } catch (err) {
-      // Never let a raw server message swallow the crucial context: the order
-      // exists · only the payment init failed.
-      const detail = getServerMessage(err);
-      toast.error(`Your order is saved, but payment couldn't start${detail ? `: ${detail}` : ''}. Use "Retry payment" when ready.`);
+    } catch {
+      toast.error("The payment page couldn't open, and you haven't been charged. Try again, or choose another way to pay.", { duration: 8000 });
       setSubmitting(false);
     }
+  }
+
+  function orderRefused(err) {
+    const refused = refusedDetails(err);
+    if (Object.keys(refused).length) { askFor(refused); return; }
+    // The API looked into the last order's payment first (see `replaces`).
+    const { paid, paying } = err.response?.data?.details ?? {};
+    const reason = getErrorMessage(err, 'Could not place order');
+    if (paid) {
+      toast.success(reason, { duration: 8000 });
+      navigate(`/order-success?id=${paid}`);
+      return;
+    }
+    goOnAnyway.current = Boolean(paying);
+    toast.error(reason, { duration: paying ? 8000 : undefined });
+    if (err.response) refreshCart(); // it may be about something in the bag
   }
 
   if (state !== 'ready') {
@@ -355,9 +409,9 @@ export default function Checkout() {
     );
   }
 
-  // Keep the page (and its Retry payment button) reachable when an order is
-  // pending payment, even if the cart has since been cleared.
-  if (items.length === 0 && !pendingOrder) {
+  if (items.length === 0) {
+    // They paid, but came back here instead of to the thank-you page.
+    if (lastOrder?.payment_status === 'paid') return <Navigate to={`/order-success?id=${lastOrder.id}`} replace />;
     return (
       <div className="container-site py-24 text-center">
         <h1 className="font-display text-h2 font-bold">Your cart is empty</h1>
@@ -647,12 +701,12 @@ export default function Checkout() {
                     )}
 
                     {/* Loyalty points */}
-                    {loyaltyEnabled && loyalty && loyalty.balance >= minRedeemPoints && (
+                    {loyaltyEnabled && loyalty && pointsBalance >= minRedeemPoints && (
                       <div className="rounded-lg border border-border p-4">
                         <label className="flex cursor-pointer items-center justify-between gap-3">
                           <div>
                             <div className="text-sm font-medium">
-                              Redeem loyalty points. <span className="font-mono tabular-nums">{loyalty.balance}</span> pts available
+                              Redeem loyalty points. <span className="font-mono tabular-nums">{pointsBalance}</span> pts available
                             </div>
                             {applyPoints && (
                               <>
@@ -727,7 +781,7 @@ export default function Checkout() {
                     )}
                   </div>
                   <Button size="lg" onClick={placeOrder} loading={submitting} className="w-full">
-                    {pendingOrder ? 'Retry payment' : 'Place order'} · <span className="font-mono tabular-nums">{formatCurrency(pendingOrder ? pendingOrder.total : total)}</span>
+                    Place order · <span className="font-mono tabular-nums">{formatCurrency(total)}</span>
                   </Button>
                 </div>
               )}

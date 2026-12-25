@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
+import { allowedQuantity } from '../utils/bagQuantity.js';
 import { debounce } from '../utils/debounce.js';
 import { getErrorMessage } from '../utils/errors.js';
 
@@ -33,9 +34,9 @@ export function useDebouncedCartQuantity(update, { wait = 400 } = {}) {
   }, [update, wait]);
 
   const setQuantity = useCallback((item, nextQty, floor = 1) => {
-    const clamped = Math.max(floor, Math.min(nextQty, item.stock));
-    setOptimistic((o) => ({ ...o, [item.id]: clamped }));
-    commit(item.id, clamped);
+    const quantity = allowedQuantity(item, nextQty, floor);
+    setOptimistic((o) => ({ ...o, [item.id]: quantity }));
+    commit(item.id, quantity);
   }, [commit]);
 
   const getQuantity = useCallback((item) => optimistic[item.id] ?? item.quantity, [optimistic]);
