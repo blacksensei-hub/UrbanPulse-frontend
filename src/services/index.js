@@ -224,7 +224,6 @@ export const adminService = {
   refundReturn:  (id, body) => api.post(`/admin/returns/${id}/refund`, body).then(r => r.data),
 
   today:         ()         => api.get('/admin/today').then(r => r.data),
-  updateVariant: (id, data) => api.put(`/admin/variants/${id}`, data).then(r => r.data),
 
   search:   (q)      => api.get('/admin/search', { params: { q } }).then(r => r.data),
   viewAs:   (id)     => api.post(`/admin/view-as/${id}`).then(r => r.data),

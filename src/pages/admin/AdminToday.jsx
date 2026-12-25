@@ -502,20 +502,22 @@ function PaymentRefundRowInner({ item, onDone, onRetryFailed }, ref) {
 
 // ── Stock Queue ───────────────────────────────────────────────────
 
-function StockRowInner({ item }, ref) {
-  const [stock, setStock] = useState(item.stock);
+// `asOf` is when the page last read the store, and `refetch` reads it again.
+function StockRowInner({ item, asOf, refetch }, ref) {
+  const [adjusted, setAdjusted] = useState({ at: 0 });
   const [saving, setSaving] = useState(false);
+  // What + or − made of it, until the page has read the store again.
+  const stock = adjusted.at > asOf ? adjusted.stock : item.stock;
 
+  // Sends the change, not the new number: somebody may have bought one since.
   async function adjustStock(delta) {
-    const newStock = Math.max(0, stock + delta);
-    const prev = stock;
-    setStock(newStock);
     setSaving(true);
     try {
-      await adminService.updateVariant(item.variant_id, { stock: newStock });
+      const { stock_after } = await adminService.adjustVariantStock(item.variant_id, { delta, reason: 'manual_correction' });
+      setAdjusted({ stock: stock_after, at: Date.now() });
     } catch (err) {
       toast.error(getServerMessage(err, 'Could not update stock'));
-      setStock(prev);
+      refetch();
     } finally { setSaving(false); }
   }
 
@@ -625,7 +627,7 @@ const PreorderRow = forwardRef(PreorderRowInner);
 export default function AdminToday() {
   const prefersReduced = useReducedMotion();
 
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, dataUpdatedAt, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['admin-today'],
     queryFn: adminService.today,
     staleTime: 30_000,
@@ -824,7 +826,7 @@ export default function AdminToday() {
         emptyLabel="All variants are well stocked."
       >
         {(q.low_stock_variants ?? []).map(v => (
-          <StockRow key={v.variant_id} item={v} />
+          <StockRow key={v.variant_id} item={v} asOf={dataUpdatedAt} refetch={refetch} />
         ))}
       </QueueSection>
 
