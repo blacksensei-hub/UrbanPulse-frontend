@@ -350,8 +350,7 @@ export default function ProductDetail() {
             animate={{ y: 0 }}
             exit={{ y: 80 }}
             transition={spring}
-            className="fixed inset-x-0 z-40 lg:hidden glass-strong px-4 pt-3 flex items-center gap-3"
-            style={{ bottom: 'calc(56px + env(safe-area-inset-bottom, 0px))', paddingBottom: 'env(safe-area-inset-bottom, 12px)' }}
+            className="action-bar fixed inset-x-0 z-40 lg:hidden glass-strong px-4 py-3 flex items-center gap-3"
           >
             {product.images?.[0] && (
               <img
