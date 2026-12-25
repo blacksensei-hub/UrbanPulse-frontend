@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Minus, Plus, Trash2, ShoppingBag } from 'lucide-react';
 
-import { Button } from '../components/ui/index.jsx';
+import { Button, Skeleton } from '../components/ui/index.jsx';
 import SEO from '../components/SEO.jsx';
 import ProductImage from '../components/ui/ProductImage.jsx';
 import StickyActionBar from '../components/ui/StickyActionBar.jsx';
@@ -12,35 +12,31 @@ import { productService } from '../services/index.js';
 import { MetaRow } from '../components/ui/Instrument.jsx';
 import { formatCurrency, formatDate } from '../utils/format.js';
 import { showUndoToast } from '../utils/undoToast.jsx';
+import { useBagAndPrices } from '../hooks/useBagAndPrices.js';
+import { useCountUp } from '../hooks/useCountUp.js';
 import { useDebouncedCartQuantity } from '../hooks/useDebouncedCartQuantity.js';
 import { fadeInUp, staggerContainer } from '../lib/motion.js';
 import { useSetting } from '../stores/settingsStore.js';
 import ProductCard from '../components/product/ProductCard.jsx';
 import FreeShippingBar from '../components/cart/FreeShippingBar.jsx';
+import { LineLoading, SummaryLoading } from '../components/cart/BagLoading.jsx';
+import LoadFailed from '../components/ui/LoadFailed.jsx';
 
-function useCountUp(value, duration = 400) {
-  const [display, setDisplay] = useState(value);
-  const prev = useRef(value);
-  const raf = useRef(null);
-  useEffect(() => {
-    const from = prev.current;
-    const to = value;
-    if (from === to) return;
-    const start = performance.now();
-    cancelAnimationFrame(raf.current);
-    function tick(now) {
-      const t = Math.min(1, (now - start) / duration);
-      setDisplay(from + (to - from) * t);
-      if (t < 1) raf.current = requestAnimationFrame(tick);
-      else prev.current = to;
-    }
-    raf.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf.current);
-  }, [value, duration]);
-  return display;
+function BagPage({ children }) {
+  return (
+    <div className="container-site py-8 pb-28 md:py-12 lg:pb-12">
+      <MetaRow className="mb-6" left="Bag / Review" right="Step 00 of 03" />
+      <h1 className="font-display text-h1 font-bold leading-[1.02] tracking-tight">
+        <span className="block">Your bag,</span>
+        <span className="block text-muted">before you go.</span>
+      </h1>
+      {children}
+    </div>
+  );
 }
 
 export default function Cart() {
+  const { state, retry } = useBagAndPrices();
   const { cart, update, remove, add } = useCartStore();
   const items = cart?.items ?? [];
   const { getQuantity, setQuantity } = useDebouncedCartQuantity(update);
@@ -51,8 +47,8 @@ export default function Cart() {
   );
   // Same rounding as the server (orders.js): VAT on the subtotal only.
   const tax = +(subtotal * taxPct / 100).toFixed(2);
-  const displaySubtotal = useCountUp(subtotal);
-  const displayTotal = useCountUp(subtotal + tax);
+  const displaySubtotal = useCountUp(state === 'ready' ? subtotal : null);
+  const displayTotal = useCountUp(state === 'ready' ? subtotal + tax : null);
 
   function handleRemove(item) {
     remove(item.id);
@@ -63,15 +59,45 @@ export default function Cart() {
   }
 
   const [bestSellers, setBestSellers] = useState([]);
+  const isEmpty = state === 'ready' && items.length === 0;
   useEffect(() => {
-    if (items.length === 0) {
+    if (isEmpty) {
       productService.list({ sort: 'rating', limit: 4 })
         .then((d) => setBestSellers(d.items ?? []))
         .catch(() => {});
     }
-  }, [items.length]);
+  }, [isEmpty]);
 
-  if (items.length === 0) {
+  if (state === 'loading') {
+    return (
+      <>
+        <SEO title="Cart" />
+        <BagPage>
+          <div role="status">
+            <span className="sr-only">Loading your bag</span>
+            <Skeleton className="mt-2 h-4 w-16" />
+            <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+              <div className="self-start rounded-xl border border-border bg-surface p-5">
+                <LineLoading />
+              </div>
+              <SummaryLoading />
+            </div>
+          </div>
+        </BagPage>
+      </>
+    );
+  }
+
+  if (state === 'failed') {
+    return (
+      <>
+        <SEO title="Cart" />
+        <LoadFailed page title="We couldn't load your bag" onRetry={retry} />
+      </>
+    );
+  }
+
+  if (isEmpty) {
     return (
       <div className="container-site py-16 md:py-24">
         <SEO title="Your bag" />
@@ -103,12 +129,7 @@ export default function Cart() {
     <>
       <SEO title="Cart" />
 
-      <div className="container-site py-8 pb-28 md:py-12 lg:pb-12">
-        <MetaRow className="mb-6" left="Bag / Review" right="Step 00 of 03" />
-        <h1 className="font-display text-h1 font-bold leading-[1.02] tracking-tight">
-          <span className="block">Your bag,</span>
-          <span className="block text-muted">before you go.</span>
-        </h1>
+      <BagPage>
         <p className="mt-1 text-sm text-muted">
           {items.length} {items.length === 1 ? 'piece' : 'pieces'}
         </p>
@@ -258,7 +279,7 @@ export default function Cart() {
             </div>
           </aside>
         </div>
-      </div>
+      </BagPage>
 
       <StickyActionBar>
         <div className="flex-1 min-w-0">

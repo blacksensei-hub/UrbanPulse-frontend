@@ -1,47 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion, useMotionValue, animate } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { X, Minus, Plus, Trash2, ShoppingBag, Lock, Truck } from 'lucide-react';
 import { useCartStore } from '../../stores/cartStore.js';
 import { useFreeDeliveryFrom } from '../../stores/settingsStore.js';
 import { Button } from '../ui/index.jsx';
+import LoadFailed from '../ui/LoadFailed.jsx';
 import ProductImage from '../ui/ProductImage.jsx';
 import { Label } from '../ui/Instrument.jsx';
-import { formatCurrency, formatDate } from '../../utils/format.js';
+import { arrival } from '../../utils/arrival.js';
+import { formatCurrency, formatDate, pluralize } from '../../utils/format.js';
 import { showUndoToast } from '../../utils/undoToast.jsx';
+import { useCountUp } from '../../hooks/useCountUp.js';
 import { useDebouncedCartQuantity } from '../../hooks/useDebouncedCartQuantity.js';
 import { useSwipe } from '../../hooks/useSwipe.js';
 import { spring, springFlick } from '../../lib/motion.js';
 import SideDrawer from '../ui/SideDrawer.jsx';
 import FreeShippingBar from './FreeShippingBar.jsx';
 import BundleOffer from './BundleOffer.jsx';
+import { LineLoading } from './BagLoading.jsx';
 
 // How far a row opens to show its Remove action when released part-way.
 const REVEAL = 96;
-
-function useCountUp(value, duration = 400) {
-  const [display, setDisplay] = useState(value);
-  const prev = useRef(value);
-  const raf  = useRef(null);
-
-  useEffect(() => {
-    const from = prev.current;
-    const to   = value;
-    if (from === to) return;
-    const start = performance.now();
-    cancelAnimationFrame(raf.current);
-    function tick(now) {
-      const t = Math.min(1, (now - start) / duration);
-      setDisplay(from + (to - from) * t);
-      if (t < 1) raf.current = requestAnimationFrame(tick);
-      else prev.current = to;
-    }
-    raf.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf.current);
-  }, [value, duration]);
-
-  return display;
-}
 
 // A cart line you can swipe left, the way Mail does it: release part-way and
 // it rests open on a Remove button; throw it (or drag past halfway) and it
@@ -141,10 +121,11 @@ function SwipeItem({ it, onRemove, getQuantity, setQuantity, closeDrawer, prefer
 }
 
 export default function CartDrawer() {
-  const { cart, drawerOpen, closeDrawer, update, remove, add } = useCartStore();
+  const { cart, loaded, failed, drawerOpen, closeDrawer, refresh, update, remove, add } = useCartStore();
+  const state           = arrival({ loaded, failed });
   const isEmpty         = !cart.items?.length;
   const prefersReduced  = useReducedMotion();
-  const displaySubtotal = useCountUp(Number(cart.subtotal) || 0);
+  const displaySubtotal = useCountUp(state === 'ready' ? Number(cart.subtotal) || 0 : null);
   const { getQuantity, setQuantity } = useDebouncedCartQuantity(update);
   const freeFrom = useFreeDeliveryFrom();
 
@@ -170,7 +151,9 @@ export default function CartDrawer() {
             {/* Header */}
             <div className="flex items-center justify-between border-b border-border/70 p-5">
               <div>
-                <Label className="mb-1 block">Bag / {(cart.items ?? []).length} {(cart.items ?? []).length === 1 ? 'line' : 'lines'}</Label>
+                <Label className="mb-1 block">
+                  Bag{state === 'ready' && ` / ${(cart.items ?? []).length} ${pluralize((cart.items ?? []).length, 'line')}`}
+                </Label>
                 <h3 className="font-display text-h3 font-semibold leading-none">Your bag</h3>
               </div>
               <button
@@ -184,12 +167,19 @@ export default function CartDrawer() {
 
             {/* Free-shipping progress bar · pinned below header */}
             <div className="px-5 pt-4 pb-2">
-              <FreeShippingBar subtotal={cart.subtotal} />
+              <FreeShippingBar subtotal={state === 'ready' ? cart.subtotal : null} />
             </div>
 
             {/* Items */}
             <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
-              {isEmpty ? (
+              {state === 'loading' ? (
+                <div role="status">
+                  <span className="sr-only">Loading your bag</span>
+                  <LineLoading />
+                </div>
+              ) : state === 'failed' ? (
+                <LoadFailed title="We couldn't load your bag" onRetry={refresh} />
+              ) : isEmpty ? (
                 <div className="h-full flex flex-col items-center justify-center text-center gap-4 py-16">
                   <div className="w-16 h-16 rounded-full bg-border flex items-center justify-center">
                     <ShoppingBag size={26} />

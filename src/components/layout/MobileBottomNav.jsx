@@ -15,6 +15,7 @@ export default function MobileBottomNav() {
   const location      = useLocation();
   const prefersReduced = useReducedMotion();
   const itemCount     = useCartStore((s) => s.cart.items.reduce((n, it) => n + it.quantity, 0));
+  const bagLoaded     = useCartStore((s) => s.loaded);
   const openDrawer    = useCartStore((s) => s.openDrawer);
   const drawerOpen    = useCartStore((s) => s.drawerOpen);
 
@@ -56,7 +57,7 @@ export default function MobileBottomNav() {
         <motion.button
           onClick={openDrawer}
           whileTap={prefersReduced ? undefined : { scale: 0.94, opacity: 0.7 }}
-          aria-label={`Cart, ${itemCount} item${itemCount !== 1 ? 's' : ''}`}
+          aria-label={bagLoaded ? `Cart, ${itemCount} item${itemCount !== 1 ? 's' : ''}` : 'Cart'}
           className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-semibold text-muted hover:text-text transition-colors"
         >
           <span className="relative">
