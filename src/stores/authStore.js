@@ -24,6 +24,14 @@ export const useAuthStore = create((set) => ({
     }
   },
   setUser: (user) => set({ user }),
+  // After something that changed the account, such as an order that took store
+  // credit. Without an answer, what's here stays.
+  refresh: async () => {
+    try {
+      const { user } = await authService.me();
+      set({ user });
+    } catch { /* the next page load asks again */ }
+  },
   login: async (email, password) => {
     const data = await authService.login(email, password);
     // If TOTP required, data has { requires_totp, challenge_token } — don't set user yet

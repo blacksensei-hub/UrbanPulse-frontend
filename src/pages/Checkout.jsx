@@ -81,6 +81,7 @@ export default function Checkout() {
   const { cart, refresh: refreshCart } = useCartStore();
   const user      = useAuthStore((s) => s.user);
   const authLoading = useAuthStore((s) => s.loading);
+  const refreshUser = useAuthStore((s) => s.refresh);
   const items     = cart?.items ?? [];
   const prefersReduced = useReducedMotion();
   const { isViewAs } = useViewAs();
@@ -102,7 +103,8 @@ export default function Checkout() {
   const addressTyped = useRef(false); // whether the customer has started on an address
   const [submitting, setSubmitting]     = useState(false);
   // The order they left at the payment page, and the credit and points they have
-  // with it: only known when they come back (see lookAtLastOrder).
+  // with it: only known when they come back (see lookAtLastOrder), or when the
+  // API says there's less than this page counted on (see orderRefused).
   const [lastOrder, setLastOrder] = useState(null);
   const [available, setAvailable] = useState(null);
   // Whether they've been told that its payment may still be going through.
@@ -364,6 +366,7 @@ export default function Checkout() {
     }
     goOnAnyway.current = false;
     if (isCOD) {
+      if (user) refreshUser(); // their store credit: what this order took can't go to the next
       forgetUnpaidOrder();
       navigate(`/order-success?id=${order.id}&cod=1`);
       return;
@@ -385,16 +388,24 @@ export default function Checkout() {
   function orderRefused(err) {
     const refused = refusedDetails(err);
     if (Object.keys(refused).length) { askFor(refused); return; }
-    // The API looked into the last order's payment first (see `replaces`).
-    const { paid, paying } = err.response?.data?.details ?? {};
+    // The API looked into the last order's payment first (see `replaces`), and
+    // into the credit and points they have.
+    const { paid, paying, credit, points } = err.response?.data?.details ?? {};
     const reason = getErrorMessage(err, 'Could not place order');
     if (paid) {
       toast.success(reason, { duration: 8000 });
       navigate(`/order-success?id=${paid}`);
       return;
     }
+    // Some were spent in another tab, say. The total goes by what's left now.
+    const less = credit !== undefined;
+    if (less) {
+      setAvailable({ credit, points });
+      setCreditInput((typed) => Math.min(typed, credit));
+      setPointsInput((typed) => Math.min(typed, points));
+    }
     goOnAnyway.current = Boolean(paying);
-    toast.error(reason, { duration: paying ? 8000 : undefined });
+    toast.error(reason, { duration: paying || less ? 8000 : undefined });
     if (err.response) refreshCart(); // it may be about something in the bag
   }
 
