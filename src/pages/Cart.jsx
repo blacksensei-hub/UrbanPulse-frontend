@@ -77,7 +77,7 @@ export default function Cart() {
           <div role="status">
             <span className="sr-only">Loading your bag</span>
             <Skeleton className="mt-2 h-4 w-16" />
-            <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+            <div className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
               <div className="self-start rounded-xl border border-border bg-surface p-5">
                 <LineLoading />
               </div>
@@ -135,7 +135,7 @@ export default function Cart() {
           {items.length} {items.length === 1 ? 'piece' : 'pieces'}
         </p>
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+        <div className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
           <motion.ul
             variants={staggerContainer}
             initial="hidden"
@@ -192,7 +192,7 @@ export default function Cart() {
                         <Trash2 className="h-4 w-4 pointer-events-none" />
                       </button>
                     </div>
-                    <div className="mt-auto flex items-center justify-between gap-3">
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                       <div className="inline-flex items-center rounded-lg border border-border">
                         <button
                           onClick={() => setQuantity(item, qty - 1, 1)}
@@ -213,7 +213,7 @@ export default function Cart() {
                           <Plus className="h-3.5 w-3.5 pointer-events-none" />
                         </button>
                       </div>
-                      <div className="font-mono font-semibold">
+                      <div className="whitespace-nowrap font-mono font-semibold">
                         {formatCurrency(Number(item.price) * qty)}
                       </div>
                     </div>
@@ -227,7 +227,7 @@ export default function Cart() {
           </motion.ul>
 
           {/* Summary */}
-          <aside className="lg:sticky lg:top-24 lg:self-start">
+          <aside className="xl:sticky xl:top-24 xl:self-start">
             <div className="rounded-xl border border-border bg-surface p-6">
               <h2 className="font-display text-lg font-semibold">Order summary</h2>
               <div className="mt-4">
