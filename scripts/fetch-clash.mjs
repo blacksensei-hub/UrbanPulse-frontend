@@ -17,21 +17,19 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+import { clashFaces } from './clash-faces.mjs';
+
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'fonts', 'clash');
 const CSS = 'https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 async function main() {
   const css = await (await fetch(CSS, { headers: { 'User-Agent': UA } })).text();
-  const faces = [...css.matchAll(/@font-face\s*\{([^}]+)\}/g)].map(([, body]) => ({
-    weight: body.match(/font-weight:\s*(\d+)/)?.[1],
-    url: body.match(/url\('?([^')]+\.woff2)'?\)/)?.[1],
-  })).filter((f) => f.weight && f.url);
-  if (faces.length < 3) throw new Error(`expected 3 weights, got ${faces.length}`);
+  const faces = clashFaces(css);
 
   await mkdir(OUT, { recursive: true });
   for (const { weight, url } of faces) {
-    const res = await fetch(url.startsWith('//') ? `https:${url}` : url, { headers: { 'User-Agent': UA } });
+    const res = await fetch(url, { headers: { 'User-Agent': UA } });
     if (!res.ok) throw new Error(`${weight}: HTTP ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());
     await writeFile(join(OUT, `clash-display-${weight}.woff2`), buf);
