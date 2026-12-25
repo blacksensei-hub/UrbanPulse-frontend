@@ -10,6 +10,10 @@ const PAYMENT_LABELS = {
 
 export const paymentLabel = (method) => PAYMENT_LABELS[method] ?? method ?? '—';
 
+// How far a payment got: "paid". A refund that waits is on the Today page.
+const PAYMENT_STATES = { refunding: 'refund being sent', refund_failed: 'refund waiting' };
+export const paymentState = (status) => PAYMENT_STATES[status] ?? status;
+
 // The delivery address fields an admin fills in, named as checkout stores them.
 export const ADDRESS_FIELDS = [
   ['name', 'Name'],
@@ -41,7 +45,9 @@ const EDIT_LABELS = {
   total: 'Total',
   refund: 'Refund',
   manual_refund: 'Manual refund',
-  refund_failed: 'Failed refund',
+  return_refund: 'Refund of a return',
+  refunding: 'Refund being sent',
+  refund_failed: 'Refund waiting',
 };
 
 // Older rows know an item only by its id.
