@@ -13,14 +13,16 @@ const STALE_MS = 60_000;
 export const useSettingsStore = create((set, get) => ({
   settings: {},
   loaded: false,
+  failed: false,
   lastFetchedAt: 0,
   load: async () => {
     const { loaded, lastFetchedAt } = get();
     if (loaded && Date.now() - lastFetchedAt < STALE_MS) return;
+    set({ failed: false });
     try {
       const data = await settingsService.public();
       set({ settings: data, loaded: true, lastFetchedAt: Date.now() });
-    } catch { /* fail silently — previous values (or defaults) apply */ }
+    } catch { set({ failed: true }); /* previous values (or defaults) apply */ }
   },
 }));
 

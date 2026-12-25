@@ -45,6 +45,7 @@ export default function Navbar() {
   const navigate     = useNavigate();
   const location     = useLocation();
   const itemCount    = useCartStore((s) => s.cart.items.reduce((n, it) => n + it.quantity, 0));
+  const bagLoaded    = useCartStore((s) => s.loaded);
   const openDrawer   = useCartStore((s) => s.openDrawer);
   const bouncing     = useCartStore((s) => s.bouncing);
   const user         = useAuthStore((s) => s.user);
@@ -280,7 +281,7 @@ export default function Navbar() {
               <ThemeToggle />
               <motion.button
                 onClick={openDrawer}
-                aria-label={`Cart, ${itemCount} ${pluralize(itemCount, 'item')}`}
+                aria-label={bagLoaded ? `Cart, ${itemCount} ${pluralize(itemCount, 'item')}` : 'Cart'}
                 className="relative w-11 h-11 rounded-full hover:bg-highlight flex items-center justify-center transition-colors"
                 animate={bouncing && !reducedMotion ? { scale: [1, 1.15, 0.92, 1], rotate: [0, -8, 5, 0] } : {}}
                 transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}

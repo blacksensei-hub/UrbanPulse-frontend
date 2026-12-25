@@ -4,11 +4,14 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Check, ChevronLeft, Lock, Phone, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-import { Button, Input } from '../components/ui/index.jsx';
+import { Button, Input, Skeleton } from '../components/ui/index.jsx';
+import LoadFailed from '../components/ui/LoadFailed.jsx';
 import SEO from '../components/SEO.jsx';
+import { SummaryLoading } from '../components/cart/BagLoading.jsx';
 import { useCartStore } from '../stores/cartStore.js';
 import { useAuthStore } from '../stores/authStore.js';
 import { orderService, loyaltyService, addressService } from '../services/index.js';
+import { useBagAndPrices } from '../hooks/useBagAndPrices.js';
 import { useViewAs } from '../hooks/useViewAs.js';
 import { Label } from '../components/ui/Instrument.jsx';
 import { formatCurrency, cn, sanitizePhone } from '../utils/format.js';
@@ -21,8 +24,32 @@ import { useWhatsApp } from '../lib/whatsapp.js';
 
 const STEPS = ['Information', 'Shipping', 'Payment'];
 
+// The page's shape while the bag and the prices are on their way.
+function CheckoutLoading() {
+  return (
+    <div role="status" className="container-site py-8 md:py-12">
+      <span className="sr-only">Loading your order</span>
+      <Skeleton className="h-5 w-28" />
+      <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_400px]">
+        <div>
+          <Skeleton className="mb-10 h-7" />
+          <div className="card space-y-5 p-6 md:p-8">
+            <Skeleton className="h-7 w-32" />
+            <Skeleton className="h-[52px]" />
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-[52px]" />
+            <Skeleton className="h-[52px]" />
+          </div>
+        </div>
+        <SummaryLoading />
+      </div>
+    </div>
+  );
+}
+
 export default function Checkout() {
   const navigate = useNavigate();
+  const { state, retry } = useBagAndPrices();
   const { cart }  = useCartStore();
   const user      = useAuthStore((s) => s.user);
   const items     = cart?.items ?? [];
@@ -155,6 +182,11 @@ export default function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal]);
 
+  // Who's here is sometimes known only after the page has opened.
+  useEffect(() => {
+    if (user) setForm((f) => (f.email ? f : { ...f, email: user.email ?? '' }));
+  }, [user]);
+
   useEffect(() => {
     if (user && loyaltyEnabled) loyaltyService.me().then(setLoyalty).catch(() => {});
   }, [user, loyaltyEnabled]);
@@ -252,6 +284,17 @@ export default function Checkout() {
       toast.error(`Your order is saved, but payment couldn't start${detail ? `: ${detail}` : ''}. Use "Retry payment" when ready.`);
       setSubmitting(false);
     }
+  }
+
+  if (state !== 'ready') {
+    return (
+      <>
+        <SEO title="Checkout" />
+        {state === 'failed'
+          ? <LoadFailed page title="We couldn't load the checkout" onRetry={retry} />
+          : <CheckoutLoading />}
+      </>
+    );
   }
 
   // Keep the page (and its Retry payment button) reachable when an order is

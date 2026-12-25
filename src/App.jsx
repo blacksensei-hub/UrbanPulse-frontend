@@ -204,7 +204,7 @@ export default function App() {
   const bagOwner = useRef();
   useEffect(() => {
     if (authLoading) return;
-    if (bagOwner.current !== undefined && bagOwner.current !== userId) refreshCart().catch(() => {});
+    if (bagOwner.current !== undefined && bagOwner.current !== userId) refreshCart();
     bagOwner.current = userId;
   }, [authLoading, userId, refreshCart]);
 

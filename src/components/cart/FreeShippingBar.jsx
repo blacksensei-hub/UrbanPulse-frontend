@@ -4,11 +4,12 @@ import { useFreeDeliveryFrom } from '../../stores/settingsStore.js';
 import { formatCurrency } from '../../utils/format.js';
 import { springSoft } from '../../lib/motion.js';
 
+// `subtotal`: null while the bag isn't here yet.
 export default function FreeShippingBar({ subtotal }) {
   const prefersReduced = useReducedMotion();
   const threshold = useFreeDeliveryFrom();
   // Its place is kept, so the Checkout button below doesn't move when it comes.
-  if (threshold === null) return <div aria-hidden className="mb-3 h-[26px]" />;
+  if (threshold === null || subtotal === null) return <div aria-hidden className="mb-3 h-[26px]" />;
   const pct = Math.min(100, (Number(subtotal) / threshold) * 100);
   const unlocked = Number(subtotal) >= threshold;
   const remaining = threshold - Number(subtotal);
