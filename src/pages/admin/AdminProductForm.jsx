@@ -12,6 +12,7 @@ import AdminPageHeader from '../../components/admin/AdminPageHeader.jsx';
 import { formatDate } from '../../utils/format.js';
 import { CATEGORIES } from '../../lib/categories.js';
 import { getServerMessage } from '../../utils/errors.js';
+import { recountStock, withStockSeen } from '../../utils/stockSeen.js';
 
 const emptyVariant = () => ({ size: '', color: '', sku: '', stock: 0, price_adjustment: 0 });
 
@@ -74,7 +75,7 @@ export default function AdminProductForm() {
       .then(async (p) => {
         if (!p || thisRequestId !== requestIdRef.current) return;
         const variants = p.variants?.length ? p.variants : [emptyVariant()];
-        setForm({ ...p, images: p.images?.length ? p.images : [''], variants });
+        setForm({ ...p, images: p.images?.length ? p.images : [''], variants: withStockSeen(variants) });
         adminService.stockAlerts(id).then(setWaiting).catch(() => {});
         const savedVariants = variants.filter(v => v.id);
         if (savedVariants.length) {
@@ -169,7 +170,13 @@ export default function AdminProductForm() {
       setIsDirty(false);
       navigate('/admin/products');
     } catch (err) {
-      toast.error(getServerMessage(err, 'Save failed'), { duration: 8000 });
+      const stockNow = err.response?.data?.details?.stock;
+      if (stockNow) {
+        setForm((f) => ({ ...f, variants: recountStock(f.variants, stockNow).variants }));
+        toast.error(recountStock(form.variants, stockNow).message, { duration: 12000 });
+      } else {
+        toast.error(getServerMessage(err, 'Save failed'), { duration: 8000 });
+      }
     } finally {
       setSaving(false);
     }
@@ -184,6 +191,12 @@ export default function AdminProductForm() {
       }
       const result = await adminService.releasePreorder(id, { quantities, clear_preorder: clearPreorder });
       toast.success(`Stock released. ${result.shippable_count} order item(s) ready to ship.`);
+      setForm((f) => ({
+        ...f,
+        variants: f.variants.map((v) => (quantities[v.id]
+          ? { ...v, stock: Number(v.stock) + quantities[v.id], stock_seen: v.stock_seen + quantities[v.id] }
+          : v)),
+      }));
       setReleaseModal(false);
       setReleaseQtys({});
       if (clearPreorder) set('is_preorder', false);
@@ -206,7 +219,7 @@ export default function AdminProductForm() {
       toast.success(`Stock adjusted: ${result.stock_before} → ${result.stock_after}`);
       setForm(f => ({
         ...f,
-        variants: f.variants.map(v => v.id === adjustTarget.id ? { ...v, stock: result.stock_after } : v),
+        variants: f.variants.map(v => v.id === adjustTarget.id ? { ...v, stock: result.stock_after, stock_seen: result.stock_after } : v),
       }));
       setAdjHistory(prev => [{ ...result.adjustment, variant_label: [adjustTarget.size, adjustTarget.color].filter(Boolean).join(' / ') || adjustTarget.sku || `#${adjustTarget.id}` }, ...prev]);
       setAdjustTarget(null);
