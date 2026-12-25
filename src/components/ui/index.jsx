@@ -63,34 +63,39 @@ const FloatingInput = forwardRef(function FloatingInput({ label, error, hint, cl
   const lifted = focused || filled;
 
   return (
-    <label className="relative block">
-      <input
-        ref={ref}
-        {...rest}
-        placeholder=""
-        onFocus={(e) => { setFocused(true); rest.onFocus?.(e); }}
-        onBlur={(e)  => { setFocused(false); rest.onBlur?.(e); }}
-        className={cn(
-          'input w-full',
-          label && 'pt-6 pb-2',
-          focused && 'ring-2 ring-accent ring-offset-2',
-          error && 'border-error',
-          className,
-        )}
-      />
-      {label && (
-        <span
+    <label className="block">
+      {/* Holds the field and its label only, so a message below can't push the
+          label off the middle of the field. */}
+      <span className="relative block">
+        <input
+          ref={ref}
+          {...rest}
+          placeholder=""
+          aria-invalid={error ? true : undefined}
+          onFocus={(e) => { setFocused(true); rest.onFocus?.(e); }}
+          onBlur={(e)  => { setFocused(false); rest.onBlur?.(e); }}
           className={cn(
-            'absolute left-[13px] pointer-events-none transition-all duration-150 origin-top-left z-10',
-            lifted
-              ? 'top-2 text-[10px] font-semibold text-muted'
-              : 'top-1/2 -translate-y-1/2 text-small text-muted',
+            'input w-full',
+            label && 'pt-6 pb-2',
+            focused && 'ring-2 ring-accent ring-offset-2',
+            error && 'border-error',
+            className,
           )}
-          style={lifted ? { transform: 'scale(0.85)' } : {}}
-        >
-          {label}
-        </span>
-      )}
+        />
+        {label && (
+          <span
+            className={cn(
+              'absolute left-[13px] pointer-events-none transition-all duration-150 origin-top-left z-10',
+              lifted
+                ? 'top-2 text-[10px] font-semibold text-muted'
+                : 'top-1/2 -translate-y-1/2 text-small text-muted',
+            )}
+            style={lifted ? { transform: 'scale(0.85)' } : {}}
+          >
+            {label}
+          </span>
+        )}
+      </span>
       {error && <span className="block text-small text-error mt-1">{error}</span>}
       {!error && hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
@@ -104,7 +109,7 @@ export const Input = forwardRef(function Input({ label, error, hint, className =
   return (
     <label className="block">
       {label && <span className="block text-small font-medium mb-1.5">{label}</span>}
-      <input ref={ref} className={cn('input', error && 'border-error', className)} {...rest} />
+      <input ref={ref} aria-invalid={error ? true : undefined} className={cn('input', error && 'border-error', className)} {...rest} />
       {error && <span className="block text-small text-error mt-1">{error}</span>}
       {!error && hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
