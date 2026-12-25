@@ -484,6 +484,16 @@ html.dark {
 .pb-safe-3 { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
 .pb-safe-4 { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
 
+/* On phones, a page's main button can stay on screen in a bar on top of the tab
+   bar (MobileBottomNav, 60px high), with "Back to top" above both. Held
+   sideways, a phone is too low for a second bar. */
+.action-bar  { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+.back-to-top { bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 767px) and (min-height: 501px) {
+  body:has(.action-bar) .back-to-top { bottom: calc(60px + 4.75rem + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-height: 500px) { .action-bar { display: none; } }
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

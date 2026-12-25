@@ -130,8 +130,10 @@ export default function Navbar() {
 
   return (
     <>
-      {/* Outer wrapper: fixed, padded from edges */}
-      <div className="fixed inset-x-0 top-[var(--hud-h)] z-50 px-3 sm:px-4 pt-3 sm:pt-4 pointer-events-none">
+      {/* Outer wrapper: fixed, padded from edges. With the logo and four 44px
+          buttons there's no space to spare below 390px, so the gaps go first,
+          and below 360px the logo gets smaller. */}
+      <div className="fixed inset-x-0 top-[var(--hud-h)] z-50 px-2 min-[360px]:px-3 sm:px-4 pt-3 sm:pt-4 pointer-events-none">
         <motion.nav
           animate={{
             maxWidth: scrolled ? 1120 : 1400,
@@ -145,11 +147,11 @@ export default function Navbar() {
           data-scrolled={scrolled ? 'true' : 'false'}
           className="mx-auto w-full pointer-events-auto material-regular nav-bar"
         >
-          <div className="px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="pl-3 pr-1 min-[390px]:px-4 sm:px-6 flex items-center justify-between gap-1 min-[390px]:gap-3">
 
             {/* Left: logo + desktop nav */}
             <div className="flex items-center gap-8">
-              <Link to="/" className="font-display text-2xl font-bold tracking-tight">
+              <Link to="/" className="font-display text-[6vw] leading-8 min-[360px]:text-2xl font-bold tracking-tight">
                 {'urban'.split('').map((ch, i) => (
                   <motion.span
                     key={`u${i}`}
@@ -250,7 +252,7 @@ export default function Navbar() {
             </div>
 
             {/* Right: action buttons */}
-            <div className="flex items-center gap-1 md:gap-2">
+            <div className="flex items-center min-[390px]:gap-1 md:gap-2">
               <button
                 onClick={() => setSearchOpen(true)}
                 aria-label="Search"

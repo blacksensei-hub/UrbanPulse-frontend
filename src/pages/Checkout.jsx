@@ -42,7 +42,7 @@ function CheckoutLoading() {
     <div role="status" className="container-site py-8 md:py-12">
       <span className="sr-only">Loading your order</span>
       <Skeleton className="h-5 w-28" />
-      <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_400px]">
+      <div className="mt-6 grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div>
           <Skeleton className="mb-10 h-7" />
           <div className="card space-y-5 p-6 md:p-8">
@@ -515,7 +515,7 @@ export default function Checkout() {
           </p>
         )}
 
-        <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_400px]">
+        <div className="mt-6 grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div>
             {/* Pill stepper */}
             {/* The numbered pills are wider than the labels they replaced,
@@ -838,8 +838,9 @@ export default function Checkout() {
               </motion.div>
             </AnimatePresence>
 
-            {/* Navigation */}
-            <div className="mt-6 flex justify-between gap-3">
+            {/* Navigation. On a phone the last button needs the whole width, so
+                Back goes under it. */}
+            <div className={cn('mt-6 flex justify-between gap-3', step === STEPS.length - 1 && 'flex-col-reverse sm:flex-row')}>
               {step > 0 ? (
                 <Button variant="ghost" onClick={() => setStep((s) => s - 1)}>Back</Button>
               ) : <span />}
@@ -847,7 +848,7 @@ export default function Checkout() {
               {step < STEPS.length - 1 ? (
                 <Button onClick={() => detailsGiven() && setStep((s) => s + 1)}>Continue</Button>
               ) : (
-                <div className="flex flex-col items-stretch gap-3 flex-1 max-w-sm ml-auto">
+                <div className="flex flex-col items-stretch gap-3 sm:ml-auto sm:max-w-sm sm:flex-1">
                   {/* Trust row */}
                   <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-3 border-t border-border text-xs text-muted">
                     <span className="flex items-center gap-1.5">
@@ -875,7 +876,7 @@ export default function Checkout() {
           </div>
 
           {/* Sticky order summary */}
-          <aside className="lg:sticky lg:top-24 lg:self-start">
+          <aside className="xl:sticky xl:top-24 xl:self-start">
             <div className="rounded-xl border border-border bg-surface p-6">
               <h2 className="font-display text-lg font-semibold">Order summary</h2>
               <ul className="mt-5 space-y-4">

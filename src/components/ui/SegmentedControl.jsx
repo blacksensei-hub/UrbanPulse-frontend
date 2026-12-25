@@ -56,7 +56,7 @@ export default function SegmentedControl({ items, value, onChange, ariaLabel, it
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(it.id)}
             className={cn(
-              'press relative flex-1 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-semibold tracking-[0.005em] transition-colors sm:flex-none',
+              'press relative flex-1 whitespace-nowrap rounded-full px-2.5 xs:px-4 py-2 text-[13px] font-semibold tracking-[0.005em] transition-colors sm:flex-none',
               active ? 'text-text' : inverse ? 'inverse-muted hover:text-bg' : 'text-muted hover:text-text',
             )}
           >
