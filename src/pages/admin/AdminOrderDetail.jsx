@@ -15,7 +15,7 @@ import MessageComposer from '../../components/admin/MessageComposer.jsx';
 import { adminService } from '../../services/index.js';
 import { cn, formatCurrency, formatDate, formatRelativeDate } from '../../utils/format.js';
 import { getServerMessage } from '../../utils/errors.js';
-import { ADDRESS_FIELDS, describeEdit, paymentLabel, paymentState, readAddress } from '../../utils/orderText.js';
+import { ADDRESS_FIELDS, describeEdit, paymentOf, readAddress } from '../../utils/orderText.js';
 import { refundFailed } from '../../utils/refundFailed.js';
 
 const ALL_STATUSES = ['pending', 'awaiting_confirmation', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
@@ -342,7 +342,7 @@ export default function AdminOrderDetail() {
           </div>
           <div>
             <div className="text-xs text-muted uppercase tracking-wider">Payment</div>
-            <div className="mt-0.5">{paymentLabel(order.payment_method)} · {paymentState(order.payment_status)}</div>
+            <div className="mt-0.5">{paymentOf(order)}</div>
           </div>
         </div>
         {order.admin_notes && (
@@ -442,6 +442,13 @@ export default function AdminOrderDetail() {
             <span className="text-muted">VAT</span>
             <span className="tabular-nums w-28 text-right">{formatCurrency(order.tax)}</span>
           </div>
+          {/* A discount, store credit and points: [what, how much]. */}
+          {(order.came_off ?? []).map(([what, amount]) => (
+            <div key={what} className="flex justify-end gap-4">
+              <span className="text-muted">{what}</span>
+              <span className="tabular-nums w-28 text-right">− {formatCurrency(amount)}</span>
+            </div>
+          ))}
           <div className="flex justify-end gap-4 border-t border-border pt-1.5">
             <span className="text-muted">Order total</span>
             <span className="font-display font-bold tabular-nums w-28 text-right">{formatCurrency(order.total)}</span>
@@ -574,7 +581,7 @@ export default function AdminOrderDetail() {
       <div className="card p-5">
         <h2 className="font-display font-semibold mb-1">Manual refund</h2>
         <p className="text-sm text-muted mb-3">Issue a refund outside the normal return flow. Logged to audit trail.</p>
-        <Button variant="outline" onClick={() => { setRefundOpen(true); setRefundAmount(String(order.total)); }}>
+        <Button variant="outline" onClick={() => { setRefundOpen(true); setRefundAmount(Number(order.total) > 0 ? String(order.total) : ''); }}>
           Issue manual refund
         </Button>
       </div>

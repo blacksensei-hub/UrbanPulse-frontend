@@ -17,7 +17,7 @@ import { exportCsv } from '../../utils/exportCsv.js';
 import { getServerMessage } from '../../utils/errors.js';
 import { showBulkResult } from '../../utils/bulkResult.js';
 import { refundFailed } from '../../utils/refundFailed.js';
-import { ADDRESS_FIELDS, paymentLabel } from '../../utils/orderText.js';
+import { ADDRESS_FIELDS, paidBy, paymentLabel } from '../../utils/orderText.js';
 
 const STATUSES = ['all', 'pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
 
@@ -494,7 +494,7 @@ export default function AdminOrders() {
                 <span>·</span>
                 <span>{formatRelativeDate(o.created_at)}</span>
                 <span>·</span>
-                <span className={o.payment_method === 'cod' ? 'font-semibold text-text' : ''}>{o.payment_method === 'cod' ? 'COD' : paymentLabel(o.payment_method)}</span>
+                <span className={o.payment_method === 'cod' ? 'font-semibold text-text' : ''}>{o.payment_method === 'cod' ? 'COD' : paidBy(o)}</span>
               </div>
               {/* Status update */}
               <select
@@ -614,7 +614,7 @@ export default function AdminOrders() {
                     <td className="px-5 py-3">
                       {o.payment_method === 'cod'
                         ? <span className="rounded-pill bg-border px-2 py-0.5 text-eyebrow text-text">COD</span>
-                        : <span className="text-xs text-muted">{paymentLabel(o.payment_method)}</span>}
+                        : <span className="text-xs text-muted">{paidBy(o)}</span>}
                     </td>
                     <td className="px-5 py-3 text-right">
                       <select
@@ -909,11 +909,19 @@ export default function AdminOrders() {
       <Modal open={!!refundTarget} onClose={() => !refunding && setRefundTarget(null)}>
         <div className="w-full max-w-sm space-y-4 p-6">
           <h2 className="font-display text-xl font-bold tracking-tight">Refund order?</h2>
-          <p className="text-sm text-muted">
-            This will refund <strong>{formatCurrency(refundTarget?.total)}</strong> for order{' '}
-            <strong>{refundTarget?.order_number}</strong> to the customer's original payment
-            method. This cannot be undone.
-          </p>
+          {Number(refundTarget?.total) === 0 ? (
+            <p className="text-sm text-muted">
+              No money was paid for order <strong>{refundTarget?.order_number}</strong>. The store
+              credit and points it was paid with go back to the customer, and its items go back in
+              stock. This cannot be undone.
+            </p>
+          ) : (
+            <p className="text-sm text-muted">
+              This will refund <strong>{formatCurrency(refundTarget?.total)}</strong> for order{' '}
+              <strong>{refundTarget?.order_number}</strong> to the customer's original payment
+              method. This cannot be undone.
+            </p>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button
               variant="ghost"

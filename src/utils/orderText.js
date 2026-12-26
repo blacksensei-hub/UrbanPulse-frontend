@@ -10,9 +10,20 @@ const PAYMENT_LABELS = {
 
 export const paymentLabel = (method) => PAYMENT_LABELS[method] ?? method ?? '—';
 
+// Store credit, points or a discount can cover a whole order.
+const nothingToPay = ({ total }) => Number(total) === 0;
+
+// How an order is paid: "Paystack".
+export const paidBy = (order) => (nothingToPay(order) ? 'Nothing to pay' : paymentLabel(order.payment_method));
+
 // How far a payment got: "paid". A refund that waits is on the Today page.
 const PAYMENT_STATES = { refunding: 'refund being sent', refund_failed: 'refund waiting' };
 export const paymentState = (status) => PAYMENT_STATES[status] ?? status;
+
+// Both: "Paystack · paid". With nothing to pay, that it's paid goes without saying.
+export const paymentOf = (order) => (nothingToPay(order) && order.payment_status === 'paid'
+  ? paidBy(order)
+  : `${paidBy(order)} · ${paymentState(order.payment_status)}`);
 
 // The delivery address fields an admin fills in, named as checkout stores them.
 export const ADDRESS_FIELDS = [
@@ -63,6 +74,12 @@ function editValue(field, value) {
   }
   if (typeof value !== 'object') return String(value);
   if (value.qty != null) return `${itemName(value)} × ${value.qty}`;
+  // What an order without money was paid with, when it's refunded.
+  const back = [
+    value.credit > 0 && `${formatCurrency(value.credit)} of store credit`,
+    value.points > 0 && `${value.points} ${value.points === 1 ? 'point' : 'points'}`,
+  ].filter(Boolean);
+  if (back.length) return back.join(' and ');
   return value.amount == null ? '—' : formatCurrency(value.amount);
 }
 

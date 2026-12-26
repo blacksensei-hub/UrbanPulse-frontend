@@ -178,7 +178,11 @@ export default function Checkout() {
   });
   const maxEligiblePoints = priced(0).maxPoints;
   const totals = priced(loyaltyEnabled && applyPoints ? (pointsInput || maxEligiblePoints) : 0);
-  const { tax, credit: creditUsed, points: pointsUsed, pointsGhs: pointsCediUsed, total } = totals;
+  const { tax, credit: creditUsed, points: pointsUsed, pointsGhs: pointsCediUsed, rounding, total } = totals;
+  // Store credit, points or a discount can cover all of it. How they'd pay stays
+  // chosen, for if they change their mind, but doesn't matter now.
+  const nothingToPay = total === 0;
+  const payingBy = nothingToPay ? null : form.paymentMethod;
 
   function setField(k, v) {
     if (ADDRESS_FIELDS.includes(k)) addressTyped.current = true;
@@ -680,17 +684,19 @@ export default function Checkout() {
                 {step === 2 && (
                   <div className="space-y-5">
                     <h2 className="font-display text-h3 font-bold">Payment</h2>
-                    <p className="eyebrow">Payment method</p>
-                    <div className="space-y-3">
+                    <p className="eyebrow">{nothingToPay ? 'No payment needed' : 'Payment method'}</p>
+                    {/* It fades where it is, so that nothing moves under the customer's
+                        finger: what covers the order is chosen below it. */}
+                    <fieldset disabled={nothingToPay} className={cn('min-w-0 space-y-3 transition-opacity duration-300', nothingToPay && 'pointer-events-none opacity-40')}>
                       {paystackEnabled && (
                         <>
                           {/* Mobile Money */}
                           <label className={cn(
                             'flex cursor-pointer items-start gap-4 rounded-xl border p-5 transition-colors',
-                            form.paymentMethod === 'mobile_money' ? 'border-accent bg-accent/5' : 'border-border hover:border-text',
+                            payingBy === 'mobile_money' ? 'border-accent bg-accent/5' : 'border-border hover:border-text',
                           )}>
                             <input type="radio" name="paymentMethod" value="mobile_money"
-                              checked={form.paymentMethod === 'mobile_money'}
+                              checked={payingBy === 'mobile_money'}
                               onChange={() => setField('paymentMethod', 'mobile_money')}
                               className="accent-accent mt-0.5" />
                             <div className="flex-1">
@@ -701,7 +707,7 @@ export default function Checkout() {
                                 ))}
                               </div>
                               {form.paymentMethod === 'mobile_money' && (
-                                <p className="mt-2 text-xs text-muted">
+                                <p className={cn('mt-2 text-xs text-muted', nothingToPay && 'invisible')}>
                                   You&rsquo;ll be redirected to Paystack to complete payment via mobile money, securely.
                                 </p>
                               )}
@@ -711,16 +717,16 @@ export default function Checkout() {
                           {/* Card */}
                           <label className={cn(
                             'flex cursor-pointer items-start gap-4 rounded-xl border p-5 transition-colors',
-                            form.paymentMethod === 'card' ? 'border-accent bg-accent/5' : 'border-border hover:border-text',
+                            payingBy === 'card' ? 'border-accent bg-accent/5' : 'border-border hover:border-text',
                           )}>
                             <input type="radio" name="paymentMethod" value="card"
-                              checked={form.paymentMethod === 'card'}
+                              checked={payingBy === 'card'}
                               onChange={() => setField('paymentMethod', 'card')}
                               className="accent-accent mt-0.5" />
                             <div className="flex-1">
                               <div className="font-semibold">Card / Bank transfer</div>
                               {form.paymentMethod === 'card' && (
-                                <p className="mt-2 text-xs text-muted">
+                                <p className={cn('mt-2 text-xs text-muted', nothingToPay && 'invisible')}>
                                   You&rsquo;ll be redirected to Paystack to complete payment via card or bank transfer, securely.
                                 </p>
                               )}
@@ -733,17 +739,17 @@ export default function Checkout() {
                         /* Cash on Delivery */
                         <label className={cn(
                           'flex cursor-pointer items-start gap-4 rounded-xl border p-5 transition-colors',
-                          form.paymentMethod === 'cod' ? 'border-accent bg-accent/5' : 'border-border hover:border-text',
+                          payingBy === 'cod' ? 'border-accent bg-accent/5' : 'border-border hover:border-text',
                         )}>
                           <input type="radio" name="paymentMethod" value="cod"
-                            checked={form.paymentMethod === 'cod'}
+                            checked={payingBy === 'cod'}
                             onChange={() => setField('paymentMethod', 'cod')}
                             className="accent-accent mt-0.5" />
                           <div className="flex-1">
                             <div className="font-semibold">Cash on Delivery</div>
                             <div className="text-xs text-muted mt-0.5">Pay when your order arrives</div>
                             {form.paymentMethod === 'cod' && (
-                              <div className="mt-3 rounded-lg border border-border bg-surface p-3 text-xs text-muted">
+                              <div className={cn('mt-3 rounded-lg border border-border bg-surface p-3 text-xs text-muted', nothingToPay && 'invisible')}>
                                 We&rsquo;ll call or WhatsApp you on{' '}
                                 <strong>{form.phone}</strong>{' '}
                                 to confirm your order before dispatch.
@@ -758,7 +764,7 @@ export default function Checkout() {
                           Online payments are currently unavailable. Please contact us to place an order.
                         </div>
                       )}
-                    </div>
+                    </fieldset>
 
                     {/* Store credit */}
                     {availableCredit > 0 && (
@@ -867,6 +873,10 @@ export default function Checkout() {
                       </a>
                     )}
                   </div>
+                  {/* Always there, or a screen reader wouldn't say it when it's filled in. */}
+                  <p role="status" className={cn('text-balance text-center text-sm', !nothingToPay && 'sr-only')}>
+                    {nothingToPay && 'Nothing left to pay. Your order is confirmed as soon as you place it.'}
+                  </p>
                   <Button size="lg" onClick={placeOrder} loading={submitting} className="w-full">
                     Place order · <span className="font-mono tabular-nums">{formatCurrency(total)}</span>
                   </Button>
@@ -943,6 +953,12 @@ export default function Checkout() {
                   <div className="flex justify-between text-success">
                     <dt><Label>Points redeemed</Label></dt>
                     <dd className="font-mono font-medium tabular-nums">− {formatCurrency(pointsCediUsed)}</dd>
+                  </div>
+                )}
+                {rounding > 0 && (
+                  <div className="flex justify-between text-success">
+                    <dt><Label>Rounding</Label></dt>
+                    <dd className="font-mono font-medium tabular-nums">− {formatCurrency(rounding)}</dd>
                   </div>
                 )}
                 <div className="flex justify-between border-t border-border pt-3 text-base">
