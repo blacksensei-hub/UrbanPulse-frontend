@@ -15,6 +15,7 @@ import { useFeature } from '../../stores/settingsStore.js';
 import { formatCurrency, cn } from '../../utils/format.js';
 import { vibrate } from '../../utils/haptic.js';
 import { forSale } from '../../utils/preorder.js';
+import { colorsOf, openingVariant, sellsColor, sizesOf } from '../../utils/variants.js';
 import { getServerMessage } from '../../utils/errors.js';
 
 const COLOR_MAP = {
@@ -57,23 +58,16 @@ export default function QuickView({ slug, open, onClose }) {
       .get(slug)
       .then((data) => {
         setProduct(data);
-        const colors = [...new Set(data.variants?.map((v) => v.color).filter(Boolean))];
-        const sizes = [...new Set(data.variants?.map((v) => v.size).filter(Boolean))];
-        setSelectedColor(colors[0] ?? null);
-        setSelectedSize(sizes[0] ?? null);
+        const first = openingVariant(data);
+        setSelectedColor(first?.color ?? null);
+        setSelectedSize(first?.size ?? null);
       })
       .catch(() => setProduct(null))
       .finally(() => setLoading(false));
   }, [open, slug]);
 
-  const colors = useMemo(
-    () => (product ? [...new Set(product.variants.map((v) => v.color).filter(Boolean))] : []),
-    [product],
-  );
-  const sizes = useMemo(
-    () => (product ? [...new Set(product.variants.map((v) => v.size).filter(Boolean))] : []),
-    [product],
-  );
+  const colors = useMemo(() => (product ? colorsOf(product) : []), [product]);
+  const sizes = useMemo(() => (product ? sizesOf(product) : []), [product]);
   const variant = useMemo(() => {
     if (!product) return null;
     return product.variants.find(
@@ -209,16 +203,11 @@ export default function QuickView({ slug, open, onClose }) {
                 <div className="flex flex-wrap gap-2">
                   {colors.map((c) => {
                     const hex = swatchColor(c);
-                    const oos = !product.variants.some(
-                      (v) =>
-                        v.color === c &&
-                        (!selectedSize || v.size === selectedSize) &&
-                        forSale(product, v) > 0,
-                    );
+                    const oos = !sellsColor(product, c);
                     return (
                       <button
                         key={c}
-                        onClick={() => !oos && setSelectedColor(c)}
+                        onClick={() => setSelectedColor(c)}
                         title={c}
                         aria-label={c}
                         className={cn(
@@ -226,7 +215,7 @@ export default function QuickView({ slug, open, onClose }) {
                           selectedColor === c
                             ? 'border-accent scale-110'
                             : 'border-transparent hover:border-text/40',
-                          oos && 'opacity-40 cursor-not-allowed',
+                          oos && 'opacity-40',
                         )}
                         style={
                           hex
@@ -309,6 +298,8 @@ export default function QuickView({ slug, open, onClose }) {
               <p className="rounded-lg border border-border p-3 text-center text-sm text-muted">
                 Pre-orders are currently unavailable
               </p>
+            ) : !variant && selectedSize ? (
+              <Button size="lg" disabled>Not in this size</Button>
             ) : variant && most === 0 && !product.is_preorder ? (
               <Button size="lg" variant="outline" onClick={() => setNotifyVariant(variant)}>
                 Sold out · Notify me

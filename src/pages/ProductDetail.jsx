@@ -29,6 +29,7 @@ import { triggerWishlistConfetti } from '../utils/confetti.js';
 import { vibrate } from '../utils/haptic.js';
 import { forSale } from '../utils/preorder.js';
 import { recordView } from '../utils/recentlyViewed.js';
+import { colorsOf, openingVariant, sellsColor, sizesOf } from '../utils/variants.js';
 import ProductImage from '../components/ui/ProductImage.jsx';
 import RecentlyViewed from '../components/product/RecentlyViewed.jsx';
 import ProductCard from '../components/product/ProductCard.jsx';
@@ -115,10 +116,9 @@ export default function ProductDetail() {
       .then((data) => {
         if (cancelled) return;
         setProduct(data);
-        const colors = [...new Set(data.variants?.map((v) => v.color).filter(Boolean))];
-        const sizes = [...new Set(data.variants?.map((v) => v.size).filter(Boolean))];
-        setSelectedColor(colors[0] ?? null);
-        setSelectedSize(sizes[0] ?? null);
+        const first = openingVariant(data);
+        setSelectedColor(first?.color ?? null);
+        setSelectedSize(first?.size ?? null);
         setActiveImage(0);
       })
       .catch((err) => {
@@ -154,14 +154,8 @@ export default function ProductDetail() {
 
   useEffect(() => { setMainImgError(false); }, [activeImage, product?.id]);
 
-  const colors = useMemo(
-    () => (product ? [...new Set(product.variants.map((v) => v.color).filter(Boolean))] : []),
-    [product],
-  );
-  const sizes = useMemo(
-    () => (product ? [...new Set(product.variants.map((v) => v.size).filter(Boolean))] : []),
-    [product],
-  );
+  const colors = useMemo(() => (product ? colorsOf(product) : []), [product]);
+  const sizes = useMemo(() => (product ? sizesOf(product) : []), [product]);
 
   const variant = useMemo(() => {
     if (!product) return null;
@@ -298,6 +292,7 @@ export default function ProductDetail() {
 
   const isPreorder = !!product.is_preorder;
   const most = forSale(product, variant);
+  const notInSize = !variant && Boolean(selectedSize); // the colour doesn't come in it
   const wishlisted = isWishlisted(product.id);
   const isEditorial = product.is_featured === true;
   const canonicalUrl = `${SITE_URL}/products/${product.slug}`;
@@ -368,7 +363,7 @@ export default function ProductDetail() {
             </div>
             <Button size="sm" onClick={handleAdd} loading={adding}
               disabled={most === 0 || (isPreorder && !preordersEnabled)}>
-              {isPreorder ? 'Pre-order' : 'Add to cart'}
+              {notInSize ? 'Not in this size' : isPreorder ? 'Pre-order' : most === 0 ? 'Sold out' : 'Add to cart'}
             </Button>
           </motion.div>
         )}
@@ -601,13 +596,11 @@ export default function ProductDetail() {
               <div className="flex flex-wrap gap-2">
                 {colors.map((c) => {
                   const hex = swatchColor(c);
-                  const oos = !product.variants.some(
-                    (v) => v.color === c && (!selectedSize || v.size === selectedSize) && forSale(product, v) > 0,
-                  );
+                  const oos = !sellsColor(product, c);
                   return (
                     <button
                       key={c}
-                      onClick={() => !oos && setSelectedColor(c)}
+                      onClick={() => setSelectedColor(c)}
                       title={c}
                       aria-label={c}
                       className={cn(
@@ -615,7 +608,7 @@ export default function ProductDetail() {
                         selectedColor === c
                           ? 'border-accent scale-110'
                           : 'border-transparent hover:border-text/40',
-                        oos && 'opacity-40 cursor-not-allowed',
+                        oos && 'opacity-40',
                       )}
                       style={hex ? { backgroundColor: hex } : { backgroundColor: 'var(--color-border)' }}
                     >
@@ -695,6 +688,10 @@ export default function ProductDetail() {
               <div className="flex-1 rounded-lg border border-border p-4 text-sm text-muted text-center">
                 Pre-orders are currently unavailable
               </div>
+            ) : notInSize ? (
+              <Button size="lg" className="flex-1 min-w-[160px]" disabled>
+                Not in this size
+              </Button>
             ) : isPreorder ? (
               <Button
                 size="lg"
