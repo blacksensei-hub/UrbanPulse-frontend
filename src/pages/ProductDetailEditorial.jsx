@@ -13,6 +13,7 @@ import ProductImage from '../components/ui/ProductImage.jsx';
 import WhatsAppAsk from '../components/product/WhatsAppAsk.jsx';
 import { SITE_URL } from '../lib/seoSchema.js';
 import { forSale } from '../utils/preorder.js';
+import { sellsColor } from '../utils/variants.js';
 
 
 const EDITORIAL_META = {
@@ -142,20 +143,18 @@ export default function ProductDetailEditorial({
           <div className="flex flex-wrap gap-2">
             {colors.map((c) => {
               const hex = swatchColor(c);
-              const oos = !product.variants.some(
-                (v) => v.color === c && (!selectedSize || v.size === selectedSize) && forSale(product, v) > 0,
-              );
+              const oos = !sellsColor(product, c);
               return (
                 <button
                   key={c}
-                  onClick={() => !oos && setSelectedColor(c)}
+                  onClick={() => setSelectedColor(c)}
                   title={c}
                   aria-label={c}
                   aria-pressed={selectedColor === c}
                   className={cn(
                     'w-8 h-8 rounded-full border-2 transition-all flex items-center justify-center',
                     selectedColor === c ? 'border-accent scale-110' : 'border-transparent hover:border-text/40',
-                    oos && 'opacity-40 cursor-not-allowed',
+                    oos && 'opacity-40',
                   )}
                   style={hex ? { backgroundColor: hex } : { backgroundColor: 'var(--color-border)' }}
                 >
@@ -222,6 +221,8 @@ export default function ProductDetailEditorial({
           <div className="flex-1 rounded-lg border border-border p-3 text-sm text-muted text-center">
             Pre-orders unavailable
           </div>
+        ) : !variant && selectedSize ? (
+          <Button size="lg" className="flex-1" disabled>Not in this size</Button>
         ) : (
           <Button
             size="lg"
