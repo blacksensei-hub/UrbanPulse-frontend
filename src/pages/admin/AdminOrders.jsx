@@ -16,6 +16,7 @@ import BulkSelectionBar from '../../components/admin/BulkSelectionBar.jsx';
 import { exportCsv } from '../../utils/exportCsv.js';
 import { getServerMessage } from '../../utils/errors.js';
 import { showBulkResult } from '../../utils/bulkResult.js';
+import { refundFailed } from '../../utils/refundFailed.js';
 import { ADDRESS_FIELDS, paymentLabel } from '../../utils/orderText.js';
 
 const STATUSES = ['all', 'pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
@@ -218,12 +219,12 @@ export default function AdminOrders() {
     try {
       await adminService.refundOrder(refundTarget.id);
       toast.success(`Order ${refundTarget.order_number} refunded`);
-      setRefundTarget(null);
-      load();
     } catch (err) {
-      toast.error(getServerMessage(err, 'Refund failed'));
+      refundFailed(err);
     } finally {
       setRefunding(false);
+      setRefundTarget(null);
+      load();
     }
   }
 

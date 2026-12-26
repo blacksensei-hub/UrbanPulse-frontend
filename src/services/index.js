@@ -156,6 +156,9 @@ export const settingsService = {
 // These answer once the customer's email and text have gone, which can take
 // longer than the usual 15 seconds. The change itself is saved first.
 const WAITS_FOR_MESSAGES = { timeout: 120_000 };
+// These answer once Paystack has. If it doesn't, the API looks up what became of
+// the refund, and all of that can take 16 seconds.
+const WAITS_FOR_PAYSTACK = { timeout: 30_000 };
 
 export const adminService = {
   stats:        () => api.get('/admin/dashboard/stats').then(r => r.data),
@@ -174,12 +177,12 @@ export const adminService = {
   importProducts: (formData) => api.post('/admin/products/import', formData, {
                                   headers: { 'Content-Type': 'multipart/form-data' },
                                 }).then(r => r.data),
-  refundOrder:         (id) => api.post(`/admin/orders/${id}/refund`).then(r => r.data),
+  refundOrder:         (id) => api.post(`/admin/orders/${id}/refund`, undefined, WAITS_FOR_PAYSTACK).then(r => r.data),
   confirmCOD:          (id) => api.post(`/admin/orders/${id}/confirm-cod`, undefined, WAITS_FOR_MESSAGES).then(r => r.data),
   markCashCollected:   (id) => api.post(`/admin/orders/${id}/mark-paid`, undefined, WAITS_FOR_MESSAGES).then(r => r.data),
   cancelCOD:           (id) => api.post(`/admin/orders/${id}/cancel-cod`).then(r => r.data),
-  retryRefund:         (id) => api.post(`/admin/orders/${id}/retry-refund`).then(r => r.data),
-  markRefundDone:      (id) => api.post(`/admin/orders/${id}/refund-done`).then(r => r.data),
+  retryRefund:         (id, refund_id) => api.post(`/admin/orders/${id}/retry-refund`, { refund_id }, WAITS_FOR_PAYSTACK).then(r => r.data),
+  markRefundDone:      (id, refund_id) => api.post(`/admin/orders/${id}/refund-done`, { refund_id }).then(r => r.data),
 
   orders: (params) => api.get('/admin/orders', { params }).then(r => r.data),
   updateOrderStatus: (id, status, { note, tracking_number } = {}) => api.put(`/admin/orders/${id}/status`, {
@@ -224,7 +227,7 @@ export const adminService = {
   approveReturn: (id)     => api.post(`/admin/returns/${id}/approve`).then(r => r.data),
   rejectReturn:  (id, body) => api.post(`/admin/returns/${id}/reject`, body, WAITS_FOR_MESSAGES).then(r => r.data),
   receiveReturn: (id)     => api.post(`/admin/returns/${id}/receive`).then(r => r.data),
-  refundReturn:  (id, body) => api.post(`/admin/returns/${id}/refund`, body).then(r => r.data),
+  refundReturn:  (id, body) => api.post(`/admin/returns/${id}/refund`, body, WAITS_FOR_PAYSTACK).then(r => r.data),
 
   today:         ()         => api.get('/admin/today').then(r => r.data),
 
@@ -243,7 +246,7 @@ export const adminService = {
   editOrder:               (id,b) => api.put(`/admin/orders/${id}/edit`, b, WAITS_FOR_MESSAGES).then(r => r.data),
   forceOrderStatus:        (id,b) => api.post(`/admin/orders/${id}/force-status`, b, WAITS_FOR_MESSAGES).then(r => r.data),
   createManualOrder:       (b)    => api.post('/admin/orders/manual', b, WAITS_FOR_MESSAGES).then(r => r.data),
-  manualRefund:            (id,b) => api.post(`/admin/orders/${id}/manual-refund`, b).then(r => r.data),
+  manualRefund:            (id,b) => api.post(`/admin/orders/${id}/manual-refund`, b, WAITS_FOR_PAYSTACK).then(r => r.data),
   adjustVariantStock:      (id,b) => api.post(`/admin/variants/${id}/adjust`, b).then(r => r.data),
   getVariantAdjustHistory: (id)   => api.get(`/admin/variants/${id}/adjustment-history`).then(r => r.data),
 

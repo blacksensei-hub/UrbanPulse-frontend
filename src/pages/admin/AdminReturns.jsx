@@ -18,6 +18,7 @@ import { useTableSelection } from '../../hooks/useTableSelection.js';
 import BulkSelectionBar from '../../components/admin/BulkSelectionBar.jsx';
 import { getServerMessage } from '../../utils/errors.js';
 import { showBulkResult } from '../../utils/bulkResult.js';
+import { refundFailed } from '../../utils/refundFailed.js';
 
 const STATUSES = ['all', 'requested', 'approved', 'rejected', 'received', 'refunded'];
 
@@ -74,16 +75,16 @@ function ReturnDetail({ returnId, onBack }) {
     setRefundAmount((typed) => typed || total.toFixed(2));
   }, [ret]);
 
-  async function act(fn, successMsg) {
+  async function act(fn, successMsg, onError = (err) => toast.error(getServerMessage(err, 'Action failed'))) {
     setActing(true);
     try {
       await fn();
-      reload();
       toast.success(successMsg);
     } catch (err) {
-      toast.error(getServerMessage(err, 'Action failed'));
+      onError(err);
     } finally {
       setActing(false);
+      reload();
     }
   }
 
@@ -299,7 +300,8 @@ function ReturnDetail({ returnId, onBack }) {
                     refund_amount_ghs: Number(refundAmount),
                     restock,
                   }),
-                  'Refund issued'
+                  'Refund issued',
+                  refundFailed,
                 );
                 setRefundModal(false);
               }}
