@@ -21,9 +21,10 @@ export default function ForgotPassword() {
       await authService.forgotPassword(email);
       setSent(true);
     } catch (err) {
-      // Refused for too many tries: nothing was sent, so say so. Anything else
-      // shows success · don't leak whether emails exist.
-      if (err?.response?.status === 429) toast.error(getServerMessage(err, 'Too many attempts. Try again later.'));
+      // No answer, or refused for too many tries: nothing was sent, so say so.
+      // Anything else shows success · don't leak whether emails exist.
+      if (!err.response) toast.error("We couldn't send the link. Check your connection and try again.");
+      else if (err.response.status === 429) toast.error(getServerMessage(err, 'Too many attempts. Try again later.'));
       else setSent(true);
     } finally {
       setSubmitting(false);

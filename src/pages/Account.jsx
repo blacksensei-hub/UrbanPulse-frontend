@@ -384,8 +384,8 @@ function AccountLayout() {
         ) : null}
         <div className="min-w-0">
           <p className="eyebrow mb-1">Your account</p>
-          <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="max-w-full truncate font-display text-h1 font-bold tracking-tight">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+            <h1 className="max-w-full break-words font-display text-h1 font-bold tracking-tight">
               {user?.name ? `Hey, ${user.name.split(' ')[0]}.` : 'Account'}
             </h1>
             {loyaltyEnabled && user?.loyalty_tier && (
@@ -1931,7 +1931,7 @@ function Security() {
       setSetupStep('codes');
       setUser({ ...user, totp_enabled: true });
       toast.success('Two-factor authentication enabled');
-    } catch (err) { toast.error(getServerMessage(err, 'Invalid code')); }
+    } catch (err) { toast.error(getServerMessage(err, "We couldn't check that code. Check your connection and try again.")); }
     finally { setActing(false); setVerifyCode(''); }
   }
 

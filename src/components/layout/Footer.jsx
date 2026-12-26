@@ -78,7 +78,7 @@ export default function Footer() {
       <div className="container-site">
         <MetaRow left="UrbanPulse / Accra, Ghana" right="05.79° N" />
       </div>
-      <div className="container-site py-[var(--space-section)]">
+      <div className="container-site above-bars py-[var(--space-section)]">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-10">
 
           {/* Newsletter */}

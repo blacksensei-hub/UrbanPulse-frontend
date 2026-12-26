@@ -172,7 +172,7 @@ export default function ProductCard({ product }) {
           <div className="absolute inset-x-0 bottom-0 p-3 translate-y-full group-hover:translate-y-0 transition-transform duration-200 hidden md:flex justify-center">
             <button
               onClick={(e) => { e.preventDefault(); setQuickViewOpen(true); }}
-              className="rounded-pill bg-bg/90 backdrop-blur-sm border border-border px-5 py-1.5 text-xs font-semibold hover:bg-bg transition-colors"
+              className="whitespace-nowrap rounded-pill bg-bg/90 backdrop-blur-sm border border-border px-5 py-1.5 text-xs font-semibold hover:bg-bg transition-colors"
             >
               Quick Shop
             </button>

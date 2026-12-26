@@ -36,7 +36,7 @@ export default function Register() {
         const result = await referralService.lookup(code);
         setCodeStatus(result);
       } catch {
-        setCodeStatus({ valid: false });
+        // It couldn't be looked up, which says nothing about the code.
       }
     }, 400);
 

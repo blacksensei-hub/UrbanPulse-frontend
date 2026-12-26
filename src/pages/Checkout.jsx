@@ -29,6 +29,7 @@ import { useWhatsApp } from '../lib/whatsapp.js';
 const STEPS = ['Information', 'Shipping', 'Payment'];
 const ADDRESS_FIELDS = ['firstName', 'lastName', 'address', 'apartment', 'city', 'state', 'zip', 'phone'];
 const CANT_TELL = "We couldn't tell whether your order went through. Check your connection, then press the button again. You won't order twice.";
+const CANT_CHECK = "We couldn't check this code.";
 
 const thankYouPage = ({ id, payment_method }) => `/order-success?id=${id}${payment_method === 'cod' ? '&cod=1' : ''}`;
 
@@ -256,7 +257,7 @@ export default function Checkout() {
       setCouponPreview(result); setCouponError('');
     } catch (err) {
       setCouponPreview(null);
-      setCouponError(getServerMessage(err, 'Invalid coupon code'));
+      setCouponError(getServerMessage(err, CANT_CHECK));
     } finally { setCouponLoading(false); }
   }
 
@@ -833,7 +834,12 @@ export default function Checkout() {
                         onBlur={handleCouponBlur} />
                       <div className="mt-1 min-h-[1.25rem] text-xs">
                         {couponLoading && <p className="text-muted">Checking…</p>}
-                        {!couponLoading && couponError && <p className="text-error">{couponError}</p>}
+                        {!couponLoading && couponError && (
+                          <p className="text-error">
+                            {couponError}
+                            {couponError === CANT_CHECK && <button type="submit" className="ml-1 underline underline-offset-2">Try again</button>}
+                          </p>
+                        )}
                         {!couponLoading && couponPreview && (
                           <p className="text-sm font-medium text-success">✓ {couponPreview.label}</p>
                         )}

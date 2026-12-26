@@ -97,7 +97,7 @@ export default function Login() {
         navigate(destinationFor(data.user));
       }
     } catch (err) {
-      toast.error(getServerMessage(err, 'Invalid email or password'));
+      toast.error(getServerMessage(err, "We couldn't sign you in. Check your connection and try again."));
     } finally {
       setSubmitting(false);
     }
@@ -114,7 +114,7 @@ export default function Login() {
       toast.success('Welcome back');
       navigate(destinationFor(data.user));
     } catch (err) {
-      toast.error(getServerMessage(err, 'Invalid code'));
+      toast.error(getServerMessage(err, "We couldn't check that code. Check your connection and try again."));
       setTotpCode('');
     } finally {
       setSubmitting(false);
