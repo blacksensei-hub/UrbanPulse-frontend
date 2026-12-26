@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { describeEdit, paymentLabel, paymentState, readAddress } from '../src/utils/orderText.js';
+import { describeEdit, paidBy, paymentLabel, paymentOf, paymentState, readAddress } from '../src/utils/orderText.js';
 
 test('every way to pay has a name', () => {
   assert.equal(paymentLabel('cod'), 'Cash on delivery');
@@ -16,6 +16,16 @@ test('every way to pay has a name', () => {
 test("a refund that isn't there yet shows in the payment", () => {
   assert.deepEqual(['unpaid', 'paid', 'refunding', 'refund_failed', 'refunded'].map(paymentState),
     ['unpaid', 'paid', 'refund being sent', 'refund waiting', 'refunded']);
+});
+
+test("an order with nothing to pay isn't said to be paid through Paystack", () => {
+  const order = (total, payment_status, payment_method = 'paystack') => ({ total, payment_status, payment_method });
+  assert.equal(paidBy(order('480.00', 'paid')), 'Paystack');
+  assert.equal(paidBy(order('0.00', 'paid')), 'Nothing to pay');
+  assert.equal(paymentOf(order('480.00', 'paid')), 'Paystack · paid');
+  assert.equal(paymentOf(order('480.00', 'refund_failed')), 'Paystack · refund waiting');
+  assert.equal(paymentOf(order('0.00', 'paid')), 'Nothing to pay');
+  assert.equal(paymentOf(order('0.00', 'refunded')), 'Nothing to pay · refunded');
 });
 
 test('an address from checkout is left as it is', () => {
@@ -64,6 +74,14 @@ test('refunds show their amount', () => {
   for (const [field, label] of [['refunding', 'Refund being sent'], ['refund_failed', 'Refund waiting'], ['return_refund', 'Refund of a return']]) {
     assert.deepEqual(edit(field, {}, { amount: 45, reference: 'r', error: 'e' }), { label, before: '—', after: 'GH₵ 45.00' });
   }
+});
+
+test('a refund without money shows the store credit and points that went back', () => {
+  const back = (given) => edit('refund', { amount: 0 }, { amount: 0, ...given }).after;
+  assert.equal(back({ credit: 480, points: 0 }), 'GH₵ 480.00 of store credit');
+  assert.equal(back({ credit: 100, points: 3800 }), 'GH₵ 100.00 of store credit and 3800 points');
+  assert.equal(back({ credit: 0, points: 1 }), '1 point');
+  assert.equal(back({ credit: 0, points: 0 }), 'GH₵ 0.00');
 });
 
 test('an internal note shows only the part that was added', () => {

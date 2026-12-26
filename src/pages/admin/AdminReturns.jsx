@@ -100,6 +100,10 @@ function ReturnDetail({ returnId, onBack }) {
       : { label: ret.resolution === 'store_credit' ? 'Credit issued' : 'Refund issued', date: ret.refunded_at, placeholder: 'Not yet issued' },
   ];
 
+  // What store credit or points paid for can't go back as money.
+  const nothingWasPaid = Number(ret.order_total) === 0;
+  const asCredit = ret.resolution === 'store_credit' || (ret.resolution === 'refund' && nothingWasPaid);
+
   const statusOrder = ['requested', 'approved', 'received', 'refunded'];
   const currentIdx = ret.status === 'rejected' ? 1 : statusOrder.indexOf(ret.status);
 
@@ -268,7 +272,8 @@ function ReturnDetail({ returnId, onBack }) {
         <div className="space-y-4">
           <p className="text-sm text-muted">
             Resolution: <strong>{RESOLUTION_LABELS[ret.resolution] ?? ret.resolution ?? '—'}</strong>
-            {ret.resolution === 'refund' && (ret.payment_method === 'paystack' ? ' via Paystack' : ' · paid back by hand')}
+            {ret.resolution === 'refund' && !nothingWasPaid && (ret.payment_method === 'paystack' ? ' via Paystack' : ' · paid back by hand')}
+            {ret.resolution === 'refund' && nothingWasPaid && ', as store credit. No money was paid for this order.'}
           </p>
           <div>
             <label className="text-sm font-medium">Amount (GH₵)</label>
@@ -300,13 +305,13 @@ function ReturnDetail({ returnId, onBack }) {
                     refund_amount_ghs: Number(refundAmount),
                     restock,
                   }),
-                  'Refund issued',
+                  asCredit ? 'Store credit issued' : 'Refund issued',
                   refundFailed,
                 );
                 setRefundModal(false);
               }}
             >
-              Issue {ret.resolution === 'store_credit' ? 'store credit' : 'refund'}
+              Issue {asCredit ? 'store credit' : 'refund'}
             </Button>
           </div>
         </div>
