@@ -1,3 +1,16 @@
+// The colours are CSS variables, and Tailwind can't make those see-through by itself:
+// `bg-accent/15` got no rule at all. So they're mixed here. `bg-accent` stays as it is.
+const mix = (name, under) => ({ opacityValue }) => {
+  const plain = `var(--color-${name})`;
+  const share = parseFloat(opacityValue) * (String(opacityValue).endsWith('%') ? 1 : 100);
+  if (Number.isNaN(share)) return plain;
+  return share === 0 ? 'transparent' : `color-mix(in srgb, ${plain} ${Number(share.toFixed(2))}%, ${under})`;
+};
+const color = (name) => mix(name, 'transparent');
+// A soft background has a base of its own (--tint-base) instead of whatever is behind it,
+// so that text of the same colour keeps 4.5:1 on it: `bg-success/15 text-success`.
+const tint = (name) => mix(name, 'var(--tint-base)');
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
@@ -15,26 +28,36 @@ export default {
     },
     extend: {
       colors: {
-        bg: 'var(--color-bg)',
-        surface: 'var(--color-surface)',
-        text: 'var(--color-text)',
-        muted: 'var(--color-muted)',
-        accent: 'var(--color-accent)',
-        'accent-hover': 'var(--color-accent-hover)',
-        'accent-text': 'var(--color-accent-text)',
-        secondary: 'var(--color-secondary)',
-        highlight: 'var(--color-highlight)',
-        border: 'var(--color-border)',
-        'border-strong': 'var(--color-border-strong)',
-        'on-accent': 'var(--color-on-accent)',
+        bg: color('bg'),
+        surface: color('surface'),
+        text: color('text'),
+        muted: color('muted'),
+        accent: color('accent'),
+        'accent-hover': color('accent-hover'),
+        'accent-text': color('accent-text'),
+        secondary: color('secondary'),
+        highlight: color('highlight'),
+        border: color('border'),
+        'border-strong': color('border-strong'),
+        'on-accent': color('on-accent'),
         // Fixed pair for surfaces that sit over footage, where the
         // theme tokens flip but the context is always dark.
         bone: '#EDE8DC',
         ink:  '#191713',
-        success: 'var(--color-success)',
-        error: 'var(--color-error)',
-        warning: 'var(--color-warning)',
-        info: 'var(--color-info)',
+        success: color('success'),
+        error: color('error'),
+        warning: color('warning'),
+        info: color('info'),
+      },
+      backgroundColor: {
+        muted: tint('muted'),
+        accent: tint('accent'),
+        'accent-hover': tint('accent-hover'),
+        'accent-text': tint('accent-text'),
+        success: tint('success'),
+        error: tint('error'),
+        warning: tint('warning'),
+        info: tint('info'),
       },
       fontFamily: {
         display: ['"Clash Display"', 'ui-sans-serif', 'system-ui', 'sans-serif'],

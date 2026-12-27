@@ -351,7 +351,7 @@ function MobileReturnCard({ r, onClick, onLongPress, isSelected }) {
         animate={{ x: dragX }}
         onClick={dragX === 0 ? onClick : undefined}
         {...lpHandlers}
-        className={cn('card p-4 space-y-2 relative bg-surface cursor-pointer', isSelected && 'bg-accent/5')}
+        className={cn('card p-4 space-y-2 relative cursor-pointer', isSelected && 'bg-accent/5')}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -478,7 +478,7 @@ export default function AdminReturns() {
           >
             {s === 'all' ? 'All' : s}
             {s === 'requested' && requestedCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-error/20 px-1.5 text-xs text-error font-bold">
+              <span className="ml-1.5 rounded-full bg-error/15 px-1.5 text-xs text-error font-bold">
                 {requestedCount}
               </span>
             )}

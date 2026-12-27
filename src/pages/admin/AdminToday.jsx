@@ -238,10 +238,10 @@ function ShipRowInner({ item, onDone }, ref) {
     >
       <div className="flex items-start gap-4">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-mono text-sm font-semibold">{item.order_number}</span>
             {item.has_preorder && (
-              <span className="rounded-pill bg-accent/15 px-2 py-0.5 text-eyebrow text-accent-text">Pre-order</span>
+              <span className="whitespace-nowrap rounded-pill bg-accent/15 px-2 py-0.5 text-eyebrow text-accent-text">Pre-order</span>
             )}
           </div>
           <div className="mt-0.5 text-xs text-muted">

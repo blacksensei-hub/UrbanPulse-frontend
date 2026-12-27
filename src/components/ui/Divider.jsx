@@ -12,7 +12,7 @@ export default function Divider({ className = '', light = false }) {
         viewBox="0 0 160 28"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className={light ? 'text-white/30' : 'text-muted/30'}
+        className={light ? 'text-white/30' : 'text-muted/60'}
       >
         {/* Left horizontal rule */}
         <line x1="0" y1="14" x2="56" y2="14" stroke="currentColor" strokeWidth="1" />

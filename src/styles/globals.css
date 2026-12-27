@@ -26,6 +26,9 @@
   --color-error:         #A33528;
   --color-warning:       #6E5318;
   --color-info:          #2F5E86;
+  /* What a tint such as bg-success/15 lies on: the lighter end in light, the darker
+     one in dark, so that text of the same colour stays readable on it. */
+  --tint-base:           var(--color-surface);
 
   /* The environment layer: drifting dust behind the whole site */
   --dust-1:  rgba(120,110,92,0.17);
@@ -85,6 +88,7 @@ html.dark {
   --color-error:         #E87A70;
   --color-warning:       #D6A84E;
   --color-info:          #6FA8D6;
+  --tint-base:           var(--color-bg);
 
   --dust-1:  rgba(214,200,170,0.055);
   --dust-2:  rgba(160,146,120,0.040);
@@ -115,6 +119,7 @@ html.dark {
   --color-error:         #A33528;
   --color-warning:       #6E5318;
   --color-info:          #2F5E86;
+  --tint-base:           var(--color-surface);
 }
 
 /* ─────────── ADMIN DARK (scoped — independent of customer html.dark) ─────────── */
@@ -136,6 +141,7 @@ html.dark {
   --color-error:         #E87A70;
   --color-warning:       #D6A84E;
   --color-info:          #6FA8D6;
+  --tint-base:           var(--color-bg);
   --mat-edge:            rgba(255, 255, 255, 0.09);
 }
 .admin-theme-light { --mat-edge: rgba(255, 255, 255, 0.55); }

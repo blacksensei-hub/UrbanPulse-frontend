@@ -46,7 +46,7 @@ function StatCard({ icon: Icon, label, value, hint, delta, to }) {
         className="card p-5 relative overflow-hidden cursor-pointer h-full"
       >
         {/* Icon badge · top-right corner */}
-        <div className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-lg bg-accent/10 text-accent-text">
+        <div className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-lg bg-accent/10 text-accent-text">
           <Icon className="h-4 w-4" />
         </div>
         {/* Eyebrow label */}
@@ -103,7 +103,7 @@ export default function AdminDashboard() {
         variants={staggerContainer}
         initial="initial"
         animate="animate"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         <StatCard
           icon={TrendingUp}

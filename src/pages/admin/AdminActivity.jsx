@@ -138,7 +138,7 @@ export default function AdminActivity() {
           All
         </button>
         {ALL_TYPES.map(type => {
-          const { icon: Icon, label, color } = TYPE_CONFIG[type];
+          const { icon: Icon, label, color, bg } = TYPE_CONFIG[type];
           const active = selectedTypes.includes(type);
           return (
             <button
@@ -146,7 +146,7 @@ export default function AdminActivity() {
               onClick={() => toggleType(type)}
               className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                 active
-                  ? 'border-current bg-current/10 ' + color
+                  ? `border-current ${bg} ${color}`
                   : 'border-border text-muted hover:bg-highlight hover:text-text'
               }`}
             >
