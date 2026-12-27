@@ -485,12 +485,18 @@ html.dark {
 .pb-safe-4 { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
 
 /* On phones, a page's main button can stay on screen in a bar on top of the tab
-   bar (MobileBottomNav, 60px high), with "Back to top" above both. Held
-   sideways, a phone is too low for a second bar. */
+   bar (MobileBottomNav, 60px high). "Back to top" (2.5rem) is above both, and
+   the footer ends above all of them, so its last line can be read and pressed.
+   Held sideways, a phone is too low for a second bar. */
 .action-bar  { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
 .back-to-top { bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 767px) {
+  body { --bars: calc(60px + env(safe-area-inset-bottom, 0px)); }
+  .back-to-top { bottom: calc(var(--bars) + .75rem); }
+  .above-bars  { padding-bottom: calc(var(--bars) + 4rem); }
+}
 @media (max-width: 767px) and (min-height: 501px) {
-  body:has(.action-bar) .back-to-top { bottom: calc(60px + 4.75rem + env(safe-area-inset-bottom, 0px)); }
+  body:has(.action-bar) { --bars: calc(60px + 4rem + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-height: 500px) { .action-bar { display: none; } }
 
@@ -588,6 +594,9 @@ html.dark {
 
 /* Everything the visitor reads sits above the environment. */
 .above-harmattan { position: relative; z-index: 1; }
+/* The page also sits above the footer, which comes after it and would cover
+   the page's .action-bar. */
+main.above-harmattan { z-index: 2; }
 
 /* ── Entrance choreography ──
    An IntersectionObserver adds .in. Children arrive in sequence.

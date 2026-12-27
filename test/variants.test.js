@@ -1,11 +1,11 @@
 // test/variants.test.js
 //
-// What a product opens on, on its page and in Quick Shop, and which of its
-// colours look sold out.
+// What a product opens on, on its page and in Quick Shop, and when it, or one of
+// its colours, is sold out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { colorsOf, openingVariant, sellsColor, sizesOf } from '../src/utils/variants.js';
+import { colorsOf, openingVariant, sellsAny, sellsColor, sizesOf } from '../src/utils/variants.js';
 
 // Its sizes as [color, size, stock], in the order the store added them.
 const product = (sizes, more) => ({
@@ -52,6 +52,12 @@ test('not everything comes in sizes or colours', () => {
 test('a pre-order opens on its first size, as none is in stock yet', () => {
   const boots = [['Black', '41', 0], ['Black', '42', 3]];
   for (const preorder_limit of [null, 30, 0]) assert.deepEqual(opensOn(boots, { is_preorder: true, preorder_limit }), ['Black', '41']);
+});
+
+test('a product is sold out only when none of it can be bought', () => {
+  assert.ok(sellsAny(product([['Black', 'S', 0], ['Black', 'M', 0], ['White', 'S', 1]])));
+  assert.ok(!sellsAny(product([['Black', 'S', 0], ['White', 'S', -1]])));
+  assert.ok(!sellsAny(product([])));
 });
 
 test('a colour looks sold out only when all its sizes are', () => {

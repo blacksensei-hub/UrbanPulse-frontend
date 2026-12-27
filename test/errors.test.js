@@ -4,13 +4,14 @@
 // auth routes reply { message }; a 500 body is a raw exception and stays hidden.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { getServerMessage, getErrorMessage } from '../src/utils/errors.js';
 
 const failed = (status, data) => ({ response: { status, data } });
 
 test('the server reason wins over the fallback, in either shape', () => {
-  assert.equal(getServerMessage(failed(400, { error: 'Coupon has expired' }), 'Invalid coupon code'), 'Coupon has expired');
+  assert.equal(getServerMessage(failed(400, { error: 'Coupon has expired' }), "We couldn't check this code."), 'Coupon has expired');
   assert.equal(getServerMessage(failed(403, { message: 'Your account has been suspended' }), 'Google sign-in failed'), 'Your account has been suspended');
   assert.equal(getServerMessage(failed(400, { error: 'Validation failed', message: 'other' }), 'x'), 'Validation failed');
 });
@@ -26,6 +27,16 @@ test('the fallback shows when there is no usable reason', () => {
   assert.equal(getServerMessage(failed(400, { error: { code: 1 } }), 'Could not save'), 'Could not save');
   assert.equal(getServerMessage(new Error('Network Error'), 'Could not save'), 'Could not save');
   assert.equal(getServerMessage(failed(400, {})), undefined);
+});
+
+// It shows when nobody could look, such as without a connection. A good password
+// or code would be called wrong.
+test('no fallback says that what was typed is wrong', () => {
+  const src = new URL('../src/', import.meta.url);
+  const fallbacks = readdirSync(src, { recursive: true }).filter((file) => /\.jsx?$/.test(file)).flatMap((file) =>
+    [...readFileSync(new URL(file, src), 'utf8').matchAll(/get(?:Server|Error)Message\(\w+, ['"`](.*?)['"`]\)/g)].map(([, fallback]) => `${file}: ${fallback}`));
+  assert.ok(fallbacks.length > 50);
+  assert.deepEqual(fallbacks.filter((line) => /: (invalid|incorrect|wrong)/i.test(line)), []);
 });
 
 test('getErrorMessage keeps its offline message', () => {

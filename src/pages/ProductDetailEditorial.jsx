@@ -198,7 +198,8 @@ export default function ProductDetailEditorial({
         </div>
       )}
 
-      <div className="flex items-stretch gap-3">
+      {/* The button goes below the quantity when its words don't fit next to it. */}
+      <div className="flex flex-wrap items-stretch gap-3">
         <div className="inline-flex items-center rounded-md border border-border">
           <button
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -222,11 +223,11 @@ export default function ProductDetailEditorial({
             Pre-orders unavailable
           </div>
         ) : !variant && selectedSize ? (
-          <Button size="lg" className="flex-1" disabled>Not in this size</Button>
+          <Button size="lg" className="flex-1 min-w-fit" disabled>Not in this size</Button>
         ) : (
           <Button
             size="lg"
-            className="flex-1"
+            className="flex-1 min-w-fit"
             onClick={handleAdd}
             loading={adding}
             disabled={most === 0}

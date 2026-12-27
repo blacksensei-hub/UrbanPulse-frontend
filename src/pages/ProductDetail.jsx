@@ -29,7 +29,7 @@ import { triggerWishlistConfetti } from '../utils/confetti.js';
 import { vibrate } from '../utils/haptic.js';
 import { forSale } from '../utils/preorder.js';
 import { recordView } from '../utils/recentlyViewed.js';
-import { colorsOf, openingVariant, sellsColor, sizesOf } from '../utils/variants.js';
+import { colorsOf, openingVariant, sellsAny, sellsColor, sizesOf } from '../utils/variants.js';
 import ProductImage from '../components/ui/ProductImage.jsx';
 import RecentlyViewed from '../components/product/RecentlyViewed.jsx';
 import ProductCard from '../components/product/ProductCard.jsx';
@@ -40,6 +40,8 @@ import WhatsAppAsk from '../components/product/WhatsAppAsk.jsx';
 import { SITE_URL, buildProductSchema, buildBreadcrumbSchema } from '../lib/seoSchema.js';
 import { getServerMessage } from '../utils/errors.js';
 
+// Next to the quantity, or below it when its words don't fit on one line there.
+const BUY_BUTTON = 'flex-1 basis-40 min-w-fit';
 
 export default function ProductDetail() {
   const { slug } = useParams();
@@ -548,7 +550,7 @@ export default function ProductDetail() {
 
         {/* Details */}
         <motion.div variants={fadeIn} initial="hidden" animate="show" className="flex flex-col">
-          <Slashes items={[titleCase(product.category), product.is_preorder ? 'Pre-order' : 'In stock'].filter(Boolean)} />
+          <Slashes items={[titleCase(product.category), product.is_preorder ? 'Pre-order' : sellsAny(product) ? 'In stock' : 'Sold out'].filter(Boolean)} />
           <motion.h1
             layoutId={prefersReduced ? undefined : `product-name-${product.id}`}
             transition={morph}
@@ -689,13 +691,13 @@ export default function ProductDetail() {
                 Pre-orders are currently unavailable
               </div>
             ) : notInSize ? (
-              <Button size="lg" className="flex-1 min-w-[160px]" disabled>
+              <Button size="lg" className={BUY_BUTTON} disabled>
                 Not in this size
               </Button>
             ) : isPreorder ? (
               <Button
                 size="lg"
-                className="flex-1 min-w-[160px] bg-accent text-on-accent"
+                className={cn(BUY_BUTTON, 'bg-accent text-on-accent')}
                 onClick={handleAdd}
                 loading={adding}
                 disabled={most === 0}
@@ -705,13 +707,13 @@ export default function ProductDetail() {
               </Button>
             ) : (
               variant && variant.stock <= 0 ? (
-                <Button size="lg" variant="outline" className="flex-1 min-w-[160px]" onClick={() => setNotifyVariant(variant)}>
+                <Button size="lg" variant="outline" className={BUY_BUTTON} onClick={() => setNotifyVariant(variant)}>
                   Sold out · Notify me
                 </Button>
               ) : (
                 <Button
                   size="lg"
-                  className="flex-1 min-w-[160px]"
+                  className={BUY_BUTTON}
                   onClick={handleAdd}
                   loading={adding}
                   disabled={!variant}

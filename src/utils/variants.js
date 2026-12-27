@@ -9,6 +9,9 @@ const namesOf = (product, kind) => [...new Set(product.variants.map((v) => v[kin
 export const colorsOf = (product) => namesOf(product, 'color');
 export const sizesOf = (product) => namesOf(product, 'size');
 
+/** Whether any of it can be bought. */
+export const sellsAny = (product) => product.variants.some((v) => forSale(product, v) > 0);
+
 /** Whether a colour can be bought in any size. */
 export const sellsColor = (product, color) =>
   product.variants.some((v) => v.color === color && forSale(product, v) > 0);
