@@ -212,37 +212,39 @@ export default function ProductCard({ product }) {
           )}
         </div>
 
-        {/* Info row */}
-        <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="min-w-0">
-            <motion.h3
-              layoutId={nameLayoutId}
-              transition={morph}
-              title={product.name}
-              className="font-display text-[0.95rem] font-semibold leading-snug line-clamp-2 min-h-[2.4em]"
-            >
-              {product.name}
-            </motion.h3>
-            <div className="flex items-center gap-2 mt-0.5">
-              <Label>{titleCase(product.category)}</Label>
-              {Number(product.rating) > 0 && (
-                <span className="flex items-center gap-0.5 eyebrow" style={{ textTransform: 'none' }}>
-                  <Star className="h-3 w-3 fill-accent text-accent-text flex-shrink-0" />
-                  {Number(product.rating).toFixed(1)}
-                </span>
+        {/* Info row · .card-info puts the price next to the name where there's room */}
+        <div className="card-info mt-3">
+          <div className="flex flex-col gap-1 2xl:flex-row 2xl:items-start 2xl:justify-between 2xl:gap-3">
+            <div className="min-w-0">
+              <motion.h3
+                layoutId={nameLayoutId}
+                transition={morph}
+                title={product.name}
+                className="font-display text-[0.95rem] font-semibold leading-snug line-clamp-2 min-h-[2.4em]"
+              >
+                {product.name}
+              </motion.h3>
+              <div className="flex items-center gap-2 mt-0.5">
+                <Label>{titleCase(product.category)}</Label>
+                {Number(product.rating) > 0 && (
+                  <span className="flex items-center gap-0.5 eyebrow" style={{ textTransform: 'none' }}>
+                    <Star className="h-3 w-3 fill-accent text-accent-text flex-shrink-0" />
+                    {Number(product.rating).toFixed(1)}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="flex-shrink-0 2xl:text-right">
+              <p className="font-mono text-sm font-semibold tabular-nums">{formatCurrency(product.price)}</p>
+              {hasDiscount && !product.is_preorder && (
+                <p className="text-small text-muted line-through">
+                  {formatCurrency(product.compare_at_price)}
+                </p>
+              )}
+              {product.is_preorder && product.preorder_ships_at && (
+                <p className="text-xs text-muted">Ships {formatDate(product.preorder_ships_at)}</p>
               )}
             </div>
-          </div>
-          <div className="flex-shrink-0 sm:text-right">
-            <p className="font-mono text-sm font-semibold tabular-nums">{formatCurrency(product.price)}</p>
-            {hasDiscount && !product.is_preorder && (
-              <p className="text-small text-muted line-through">
-                {formatCurrency(product.compare_at_price)}
-              </p>
-            )}
-            {product.is_preorder && product.preorder_ships_at && (
-              <p className="text-xs text-muted">Ships {formatDate(product.preorder_ships_at)}</p>
-            )}
           </div>
         </div>
       </Link>

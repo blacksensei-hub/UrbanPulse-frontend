@@ -721,6 +721,18 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 }
 .hud-strip .label-mono { color: inherit; opacity: .78; }
 
+/* A product card has its price below the name, or next to it where there's room
+   for both: 14rem is a word like "Independence" and a price. Cards beside the
+   shop's filters on a tablet are narrower than that. From 1280px the price is
+   always next to the name (2xl: in ProductCard). */
+.card-info { container-type: inline-size; }
+@media (min-width: 480px) {
+  @container (min-width: 14rem) {
+    .card-info > div { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+    .card-info > div > :last-child { text-align: right; }
+  }
+}
+
 /* Imagery in this system is a plate: square-ish, hairlined, and it
    holds its corner tags without them touching the edge. */
 .plate {
