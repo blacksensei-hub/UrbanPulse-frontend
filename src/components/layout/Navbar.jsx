@@ -273,7 +273,7 @@ export default function Navbar() {
                     onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.nextSibling?.removeAttribute('style'); }}
                   />
                 ) : user ? (
-                  <span className="w-7 h-7 rounded-full bg-accent/20 text-accent-text text-xs font-semibold flex items-center justify-center">
+                  <span className="w-7 h-7 rounded-full bg-accent/15 text-accent-text text-xs font-semibold flex items-center justify-center">
                     {user.name?.[0]?.toUpperCase() ?? '?'}
                   </span>
                 ) : (
@@ -389,11 +389,11 @@ export default function Navbar() {
               </div>
       </SideDrawer>
 
-      {/* Search overlay · z-[80] above everything */}
+      {/* Search overlay · z-[80] above everything. Plain bg-bg is for browsers without color-mix(). */}
       <AnimatePresence>
         {searchOpen && (
           <motion.div
-            className="fixed inset-0 z-[80] bg-bg/95 backdrop-blur-md flex items-start justify-center pt-24 px-6"
+            className="fixed inset-0 z-[80] bg-bg bg-bg/95 backdrop-blur-md flex items-start justify-center pt-24 px-6"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={closeSearch}
           >

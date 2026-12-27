@@ -247,7 +247,7 @@ export default function AdminSettings() {
                   <div className="text-sm font-medium">{label}</div>
                   <div className="text-xs text-muted">{desc}</div>
                 </div>
-                <span className={`ml-auto text-xs font-medium ${enabled ? 'text-success' : 'text-danger'}`}>
+                <span className={`ml-auto text-xs font-medium ${enabled ? 'text-success' : 'text-error'}`}>
                   {enabled ? 'On' : 'Off'}
                 </span>
               </label>
@@ -313,7 +313,7 @@ export default function AdminSettings() {
                   <div className="text-sm font-medium">{label}</div>
                   <div className="text-xs text-muted">{desc}</div>
                   {result && (
-                    <div className={`mt-1 text-xs rounded px-2 py-1 inline-block ${result.error ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success'}`}>
+                    <div className={`mt-1 text-xs rounded px-2 py-1 inline-block ${result.error ? 'bg-error/10 text-error' : 'bg-success/10 text-success'}`}>
                       {result.error
                         ? result.error
                         : result.processed !== undefined

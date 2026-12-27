@@ -243,7 +243,7 @@ function SidebarBody({ onNavigate, pendingReturns, collapsed, onToggleCollapse }
             <Link
               to="/account/security"
               onClick={onNavigate}
-              className="mt-1.5 inline-block text-xs font-semibold text-accent-text underline underline-offset-2"
+              className="mt-1.5 inline-block text-xs font-semibold text-text underline underline-offset-2"
             >
               Enable 2FA →
             </Link>

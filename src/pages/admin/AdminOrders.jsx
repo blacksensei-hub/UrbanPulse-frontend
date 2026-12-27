@@ -396,7 +396,7 @@ export default function AdminOrders() {
           <span className="text-eyebrow text-muted">Filters:</span>
           <button
             onClick={() => setStatus('all')}
-            className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent-text hover:bg-accent/25 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent-text hover:bg-accent hover:text-on-accent transition-colors"
           >
             {status === '__cod_queue__' ? 'Awaiting COD' : status === '__preorders__' ? 'Pre-orders' : status}
             <X className="h-3 w-3" />

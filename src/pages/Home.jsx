@@ -234,7 +234,7 @@ export default function Home() {
 
       {/* Referral banner · shown only when the visitor arrived via a referral link */}
       {!user && referrerName && (
-        <div className="border-b border-accent/20 bg-accent/8 py-2.5 text-center text-sm text-accent-text">
+        <div className="border-b border-accent/20 bg-accent/10 py-2.5 text-center text-sm text-accent-text">
           You were referred by <strong>{referrerName}</strong>. Sign up to get GH₵ 50 off your first order.{' '}
           <Link to="/register" className="underline underline-offset-2">
             Create account
@@ -559,7 +559,7 @@ export default function Home() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.1 }}
-                className="eyebrow text-bg/50"
+                className="eyebrow text-bg/65"
               >
                 The drop list
               </motion.p>
