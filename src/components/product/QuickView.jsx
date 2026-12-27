@@ -17,6 +17,7 @@ import { vibrate } from '../../utils/haptic.js';
 import { forSale } from '../../utils/preorder.js';
 import { colorsOf, openingVariant, sellsColor, sizesOf } from '../../utils/variants.js';
 import { getServerMessage } from '../../utils/errors.js';
+import { nameKey } from '../../utils/sizeNames.js';
 
 const COLOR_MAP = {
   black: '#1a1a1a', 'jet black': '#1a1a1a',
@@ -29,7 +30,7 @@ const COLOR_MAP = {
 };
 
 export function swatchColor(name) {
-  return COLOR_MAP[name?.toLowerCase()] ?? null;
+  return COLOR_MAP[nameKey(name)] ?? null;
 }
 
 export default function QuickView({ slug, open, onClose }) {

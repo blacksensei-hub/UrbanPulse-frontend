@@ -1,3 +1,5 @@
+import { sameName } from '../../utils/sizeNames.js';
+
 // A product's own garment measurements when the admin has entered them;
 // otherwise the general body-size guide, labelled as general so nobody takes
 // it for this piece's measurements.
@@ -33,7 +35,7 @@ export default function SizeChart({ product, highlight }) {
           </thead>
           <tbody>
             {chart.rows.map((r, i) => {
-              const hit = highlight && r[0] === highlight;
+              const hit = highlight && sameName(r[0], highlight);
               return (
                 <tr key={i} className={hit ? 'bg-accent/10' : ''} style={{ borderTop: '1px solid color-mix(in srgb, var(--color-border) 75%, transparent)' }}>
                   {r.map((v, j) => (

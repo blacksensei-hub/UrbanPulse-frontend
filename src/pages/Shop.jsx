@@ -14,10 +14,9 @@ import Sheet from '../components/ui/Sheet.jsx';
 import { usePullToRefresh } from '../hooks/usePullToRefresh.js';
 import PullToRefreshIndicator from '../components/ui/PullToRefreshIndicator.jsx';
 import { CATEGORIES as PRODUCT_CATEGORIES } from '../lib/categories.js';
+import { sameName, withChosen } from '../utils/sizeNames.js';
 
 const CATEGORIES = ['All', ...PRODUCT_CATEGORIES];
-const SIZES  = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '28', '30', 'One size'];
-const COLORS = ['Black', 'White', 'Navy', 'Grey', 'Brown', 'Green', 'Blue', 'Red', 'Cream'];
 const SORTS  = [
   { value: 'newest',     label: 'Newest' },
   { value: 'price-asc',  label: 'Price: Low to high' },
@@ -39,7 +38,34 @@ const EMPTY_FILTERS = {
   size: '', color: '', inStock: '',
 };
 
-function FilterPanel({ filters, setFilters, onApply }) {
+// The sizes or the colours to choose from. Placeholders until `names` is there.
+function NameFilter({ title, names, chosen, onChoose }) {
+  const shown = names && withChosen(names, chosen);
+  if (shown && !shown.length) return null;
+  return (
+    <div>
+      <p className="eyebrow mb-3">{title}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {shown ? shown.map((name) => {
+          const active = sameName(name, chosen);
+          return (
+            <button key={name}
+              aria-pressed={active}
+              onClick={() => onChoose(active ? '' : name)}
+              className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
+                active ? 'border-accent bg-accent text-on-accent' : 'border-border hover:border-text'
+              }`}
+            >
+              {name}
+            </button>
+          );
+        }) : Array.from({ length: 4 }, (_, i) => <span key={i} className="skeleton h-[34px] w-12 rounded-md" />)}
+      </div>
+    </div>
+  );
+}
+
+function FilterPanel({ filters, setFilters, offered, onApply }) {
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto p-5">
       <div>
@@ -71,37 +97,10 @@ function FilterPanel({ filters, setFilters, onApply }) {
         </div>
       </div>
 
-      <div>
-        <p className="eyebrow mb-3">Size</p>
-        <div className="flex flex-wrap gap-1.5">
-          {SIZES.map((s) => (
-            <button key={s}
-              onClick={() => setFilters((f) => ({ ...f, size: f.size === s ? '' : s }))}
-              className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
-                filters.size === s ? 'border-accent bg-accent text-on-accent' : 'border-border hover:border-text'
-              }`}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <p className="eyebrow mb-3">Color</p>
-        <div className="flex flex-wrap gap-1.5">
-          {COLORS.map((c) => (
-            <button key={c}
-              onClick={() => setFilters((f) => ({ ...f, color: f.color === c ? '' : c }))}
-              className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
-                filters.color === c ? 'border-accent bg-accent text-on-accent' : 'border-border hover:border-text'
-              }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      </div>
+      <NameFilter title="Size" names={offered?.sizes} chosen={filters.size}
+        onChoose={(size) => setFilters((f) => ({ ...f, size }))} />
+      <NameFilter title="Color" names={offered?.colors} chosen={filters.color}
+        onChoose={(color) => setFilters((f) => ({ ...f, color }))} />
 
       <div>
         <button
@@ -168,6 +167,8 @@ export default function Shop() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [page, setPage]         = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
+  // The sizes and colours in the shop, or in the category that's open: { sizes, colors }.
+  const [offered, setOffered] = useState(null);
 
   const params = useMemo(() => ({ ...filters, page, limit: 24 }), [filters, page]);
 
@@ -183,6 +184,13 @@ export default function Shop() {
     return () => clearTimeout(slowTimer);
   }, [params, refreshKey]);
 
+  useEffect(() => {
+    let current = true;
+    productService.filters(filters.category)
+      .then((names) => current && setOffered(names))
+      .catch(() => current && setOffered((before) => before ?? { sizes: [], colors: [] }));
+    return () => { current = false; };
+  }, [filters.category, refreshKey]);
 
   const { pulling, pullProgress, refreshing } = usePullToRefresh(
     () => setRefreshKey((k) => k + 1),
@@ -253,7 +261,7 @@ export default function Shop() {
           {/* Desktop sticky sidebar */}
           <aside className="hidden lg:block">
             <div className="sticky top-24 rounded-xl border border-border bg-surface">
-              <FilterPanel filters={filters} setFilters={setFilters} />
+              <FilterPanel filters={filters} setFilters={setFilters} offered={offered} />
             </div>
           </aside>
 
@@ -353,7 +361,7 @@ export default function Shop() {
           presentation="sheet"
           bodyClassName="!px-0"
         >
-          <FilterPanel filters={filters} setFilters={setFilters} onApply={() => setMobileOpen(false)} />
+          <FilterPanel filters={filters} setFilters={setFilters} offered={offered} onApply={() => setMobileOpen(false)} />
         </Sheet>
       </div>
     </>

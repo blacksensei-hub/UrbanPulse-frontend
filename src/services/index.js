@@ -2,6 +2,8 @@ import { api } from './api.js';
 
 export const productService = {
   list: (params) => api.get('/products', { params }).then(r => r.data),
+  // The sizes and colours there are to choose from, in a category or everywhere.
+  filters: (category) => api.get('/products/filters', { params: { category: category || undefined } }).then(r => r.data),
   get:  (slug)   => api.get(`/products/${slug}`).then(r => r.data),
   search:  (q, extra = {}) => api.get('/products/search/q', { params: { q, ...extra } }).then(r => r.data),
   suggest: (q)             => api.get('/products/suggest', { params: { q } }).then(r => r.data),
